@@ -218,13 +218,22 @@ function patchGeneratedHtml(filePath) {
     html = repaired;
   }
 
-  if (changed) fs.writeFileSync(filePath, html);
+  if (changed) {
+    for (let attempt = 1; attempt <= 6; attempt++) {
+      try {
+        fs.writeFileSync(filePath, html);
+        break;
+      } catch (err) {
+        if (attempt === 6) throw err;
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, attempt * 100);
+      }
+    }
+  }
 }
 
 walk(ROOT, filePath => {
   if (filePath.endsWith('.html')) patchGeneratedHtml(filePath);
 });
-
 for (const fileName of ['sitemap.xml', 'robots.txt']) {
   const filePath = path.join(ROOT, fileName);
   if (!fs.existsSync(filePath)) continue;

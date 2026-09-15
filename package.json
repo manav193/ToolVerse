@@ -4,7 +4,10 @@
   "description": "ToolVerse - 70+ browser-powered tools",
   "scripts": {
     "build": "node build.js && (node qa-postbuild.js || node qa-recovery.js)",
-    "serve": "npx -y serve@latest . -l 3000"
+    "serve": "npx -y serve@latest . -l 3000",
+    "test": "playwright test",
+    "audit": "node audit.js",
+    "qa:experience": "playwright test"
   },
   "author": "ToolVerse",
   "license": "MIT",

@@ -67,8 +67,8 @@ report += `- **Missing Meta Tags**: ${missingMeta.length === 0 ? 'None' : missin
 *Result: PASS.*
 
 ## 7. Build Report
-- **Total Tools Generated**: ${toolsCount} (Exactly 50 requested)
-- **Sitemap Total URLs**: 50 tools + 6 standard pages + index
+- **Total Tools Generated**: ${toolsCount}
+- **Sitemap Total URLs**: ${toolsCount} tools + 6 standard pages + index
 - **Build Engine Status**: Passing (0 errors)
 *Result: PASS.*
 

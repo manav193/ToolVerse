@@ -84,11 +84,19 @@
       }
     }, true);
     const resultSelector = '.pdf-result-panel,.calculator-result-panel,[data-calculator-result],.image-preview-card--result,.output-section,.result-section';
+    let isCheckingResults = false;
     const observeResults = new MutationObserver(() => {
-      const visibleResult = [...workspace.querySelectorAll(resultSelector)].find(node => !node.hidden && getComputedStyle(node).display !== 'none');
-      if (!visibleResult) return;
-      visibleResult.classList.add('forge-result-released');
-      setState('complete');
+      if (isCheckingResults) return;
+      isCheckingResults = true;
+      requestAnimationFrame(() => {
+        isCheckingResults = false;
+        const visibleResult = [...workspace.querySelectorAll(resultSelector)].find(node => !node.hidden && getComputedStyle(node).display !== 'none');
+        if (!visibleResult) return;
+        if (!visibleResult.classList.contains('forge-result-released')) {
+          visibleResult.classList.add('forge-result-released');
+        }
+        setState('complete');
+      });
     });
     observeResults.observe(workspace, { subtree: true, attributes: true, attributeFilter: ['hidden', 'style', 'class'] });
   }
