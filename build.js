@@ -364,9 +364,10 @@ const buildToolPage = async (tool) => {
     <meta name="robots" content="index, follow">
     <link rel="stylesheet" href="../css/style.css">
     <link rel="stylesheet" href="../css/adaptive-ui.css">
+    <link rel="stylesheet" href="../css/forged-system.css">
     ${headExtra}
 </head>
-<body class="tool-page tool-page--${categorySlug} tool-page--${workspaceVariant}">
+<body class="tool-page tool-page--${categorySlug} tool-page--${workspaceVariant}" data-forge-interface>
     ${headerComponent.replace(/\{\{BASE_URL\}\}/g, '..').replace(/\{\{SITE_NAME\}\}/g, 'ToolVerse')}
     
     <section class="tool-hero" aria-labelledby="tool-page-title">
@@ -453,6 +454,7 @@ const buildToolPage = async (tool) => {
     <!-- Analytics Placeholders -->
     <!-- GA4 --> <script>/* window.dataLayer = window.dataLayer || []; function gtag(){dataLayer.push(arguments);} gtag('js', new Date()); gtag('config', 'G-XXXXXXXXXX'); */</script>
     <script src="../js/main.js" defer></script>
+    <script src="../js/forged-interactions.js" defer></script>
     <script src="../js/adaptive-entry.js" type="module"></script>
 </body>
 </html>`;
@@ -580,7 +582,7 @@ const buildApp = async () => {
         </button>`;
     }).join('');
 
-    const arcadeCardsHTML = tools.map(tool => {
+    const arcadeCardsHTML = tools.map((tool, index) => {
         const category = getToolCategory(tool);
         const categoryName = tool.categoryName || category.name;
         const toolName = tool.name || tool.title || tool.slug.replace(/-/g, ' ').replace(/\b\w/g, letter => letter.toUpperCase());
@@ -588,7 +590,8 @@ const buildApp = async () => {
         const rawIcon = String(tool.icon || '').trim();
         const catalogIcon = !rawIcon || /\bfa(?:s|r|b|l|d)?\b|fa-|undefined|null/i.test(rawIcon) ? category.icon : rawIcon;
         const repairAttribute = tool.slug === 'compress-image' ? ' data-repair-utility="compress-image"' : '';
-        return `<a href="tools/${tool.slug}.html" class="arcade-tool-card" data-category="${category.slug}"${repairAttribute} aria-label="Open ${toolName}, ${categoryName}">
+        const variant = index % 11 === 0 ? ' instrument-card--wide' : index % 7 === 0 ? ' instrument-card--active' : ' instrument-card--compact';
+        return `<a href="tools/${tool.slug}.html" class="arcade-tool-card instrument-card${variant}" data-category="${category.slug}" data-tool-id="${tool.slug}"${repairAttribute} aria-label="Open ${toolName}, ${categoryName}">
             <div class="arcade-card-meta">
                 <span class="arcade-card-icon" aria-hidden="true">${catalogIcon}</span>
                 <span class="arcade-card-category">${categoryName}</span>
@@ -598,6 +601,27 @@ const buildApp = async () => {
             <span class="arcade-card-action" aria-hidden="true">Open tool <span>→</span></span>
         </a>`;
     }).join('');
+
+    const bayMotif = slug => ['text', 'image', 'pdf', 'calculator', 'developer'].includes(slug) ? slug : 'student';
+    const toolBaysHTML = catalogCategories.map((category, index) => {
+        const categoryTools = tools.filter(tool => getToolCategory(tool).slug === category.slug);
+        const featured = categoryTools[0];
+        const previews = categoryTools.slice(0, 4);
+        return `<article class="forge-bay forge-bay--${bayMotif(category.slug)}" id="${category.slug}" tabindex="-1" data-bay="${category.slug}">
+            <div class="forge-bay__top"><span class="forge-bay__id">Bay ${String(index + 1).padStart(2, '0')} / ${category.slug}</span><span class="forge-bay__count">${String(categoryTools.length).padStart(2, '0')} tools</span></div>
+            <span class="forge-bay__motif" aria-hidden="true"></span>
+            <h3>${escapeHtml(category.name)}</h3><p class="forge-bay__purpose">${escapeHtml(category.description)}</p>
+            ${featured ? `<a class="forge-bay__featured" href="tools/${featured.slug}.html">${escapeHtml(featured.name)}</a>` : ''}
+            <nav class="forge-bay__index" aria-label="${escapeHtml(category.name)} quick index">${previews.map(tool => `<a href="tools/${tool.slug}.html">${escapeHtml(tool.name)}</a>`).join('')}</nav>
+        </article>`;
+    }).join('');
+
+    const activeTools = ['compress-image', 'word-counter', 'emi-calculator'].map(slug => tools.find(tool => tool.slug === slug)).filter(Boolean);
+    const activeInstrumentsHTML = activeTools.map((tool, index) => `<article class="active-instrument active-instrument--${index === 0 ? 'featured' : 'compact'}">
+        <span class="forge-label">Active ${String(index + 1).padStart(2, '0')} / ${escapeHtml(tool.categoryName)}</span>
+        <a class="active-instrument__route" href="tools/${tool.slug}.html" aria-label="Open ${escapeHtml(tool.name)}">↗</a>
+        <h3>${escapeHtml(tool.name)}</h3><p>${escapeHtml(tool.shortDesc)}</p><span class="active-instrument__flow">Input → Process → Output</span>
+    </article>`).join('');
 
     let homepageHTML = `<!DOCTYPE html>
 <html lang="en" data-theme="light">
@@ -610,9 +634,10 @@ const buildApp = async () => {
     <meta name="robots" content="index, follow">
     <link rel="stylesheet" href="css/style.css">
     <link rel="stylesheet" href="css/adaptive-ui.css">
+    <link rel="stylesheet" href="css/forged-system.css">
     ${headExtra}
 </head>
-<body class="homepage">
+<body class="homepage forge-home" data-forge-interface>
     ${headerComponent.replace(/\{\{BASE_URL\}\}/g, '.').replace(/\{\{SITE_NAME\}\}/g, 'ToolVerse')}
     
     <section class="clean-hero" id="hero-section" aria-labelledby="hero-title">
