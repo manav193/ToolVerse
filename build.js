@@ -33,6 +33,15 @@ const adsBottom = fs.readFileSync(path.join(__dirname, 'components', 'adsense-bo
 
 const sidebarWithAds = sidebarComponent.replace('<!-- ADSENSE_SIDEBAR -->', adsSidebar);
 const baseUrl = 'https://manav193.github.io/ToolVerse';
+const googleTagHeadSnippet = `
+    <!-- Google tag (gtag.js) -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=GTM-TDHLQZ3Z"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+      gtag('config', 'GTM-TDHLQZ3Z');
+    </script>`;
 
 const normalizeFaqs = (faqs = []) => faqs
     .map(faq => ({ q: faq.q || faq.question, a: faq.a || faq.answer }))
@@ -369,7 +378,7 @@ const buildToolPage = async (tool) => {
 
     let html = `<!DOCTYPE html>
 <html lang="en" data-theme="light">
-<head>
+<head>${googleTagHeadSnippet}
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>${tool.metaTitle}</title>
@@ -467,8 +476,6 @@ const buildToolPage = async (tool) => {
     <script>
         ${tool.toolScript}
     </script>
-    <!-- Analytics Placeholders -->
-    <!-- GA4 --> <script>/* window.dataLayer = window.dataLayer || []; function gtag(){dataLayer.push(arguments);} gtag('js', new Date()); gtag('config', 'G-XXXXXXXXXX'); */</script>
     <script src="../js/tools-index.js" defer></script>
     <script src="../js/main.js" defer></script>
     <script src="../js/forged-interactions.js" defer></script>
@@ -502,7 +509,7 @@ const buildApp = async () => {
         `;
         let html = `<!DOCTYPE html>
 <html lang="en" data-theme="light">
-<head>
+<head>${googleTagHeadSnippet}
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>${page.metaTitle}</title>
@@ -632,7 +639,7 @@ const buildApp = async () => {
 
     let homepageHTML = `<!DOCTYPE html>
 <html lang="en" data-theme="light">
-<head>
+<head>${googleTagHeadSnippet}
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>${homepageData.metaTitle}</title>
@@ -820,9 +827,6 @@ const buildApp = async () => {
     </script>
     <script src="js/main.js" defer></script>
     <script src="js/adaptive-entry.js" type="module"></script>
-    <!-- Analytics Placeholders -->
-    <!-- GA4 --> <script>/* window.dataLayer = window.dataLayer || []; function gtag(){dataLayer.push(arguments);} gtag('js', new Date()); gtag('config', 'G-XXXXXXXXXX'); */</script>
-    <!-- Clarity --> <script>/* (function(c,l,a,r,i,t,y){ c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)}; t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i; y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y); })(window, document, "clarity", "script", "XXXXXXXXXX"); */</script>
 </body>
 </html>`;
     
@@ -962,7 +966,7 @@ const buildApp = async () => {
     // Create 404
     const html404 = `<!DOCTYPE html>
 <html lang="en" data-theme="light">
-<head>
+<head>${googleTagHeadSnippet}
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Page Not Found - ToolVerse</title>
