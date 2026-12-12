@@ -453,6 +453,7 @@ const buildToolPage = async (tool) => {
     </script>
     <!-- Analytics Placeholders -->
     <!-- GA4 --> <script>/* window.dataLayer = window.dataLayer || []; function gtag(){dataLayer.push(arguments);} gtag('js', new Date()); gtag('config', 'G-XXXXXXXXXX'); */</script>
+    <script src="../js/tools-index.js" defer></script>
     <script src="../js/main.js" defer></script>
     <script src="../js/forged-interactions.js" defer></script>
     <script src="../js/adaptive-entry.js" type="module"></script>
@@ -520,6 +521,7 @@ const buildApp = async () => {
     </div>
     
     ${footerComponent.replace(/\{\{BASE_URL\}\}/g, '..')}
+    <script src="../js/tools-index.js" defer></script>
     <script src="../js/main.js" defer></script>
     <script src="../js/adaptive-entry.js" type="module"></script>
 </body>
@@ -766,10 +768,9 @@ const buildApp = async () => {
         .replace(/\{\{CURRENT_YEAR\}\}/g, String(new Date().getFullYear()))}
     
     <script>
-        window.TOOLVERSE_TOOLS = ${JSON.stringify(tools.map(t => ({ name: t.name, slug: t.slug, category: t.categoryName, icon: t.icon, desc: t.shortDesc })))};
+        window.TOOLVERSE_TOOLS = ${JSON.stringify(tools.map(t => ({ name: t.name, slug: t.slug, category: t.categoryName, icon: t.icon, desc: t.shortDesc, keywords: Array.isArray(t.keywords) ? t.keywords : String(t.keywords || '').split(',').map(k => k.trim()).filter(Boolean) })))};
     </script>
     <script src="js/main.js" defer></script>
-    <script src="js/toolverse-repair.js" type="module"></script>
     <script src="js/adaptive-entry.js" type="module"></script>
     <!-- Analytics Placeholders -->
     <!-- GA4 --> <script>/* window.dataLayer = window.dataLayer || []; function gtag(){dataLayer.push(arguments);} gtag('js', new Date()); gtag('config', 'G-XXXXXXXXXX'); */</script>
@@ -808,18 +809,32 @@ const buildApp = async () => {
     const federationArtifacts = buildFederationArtifacts();
     await writeGeneratedFile(path.join(__dirname, 'project-manifest.json'), JSON.stringify(federationArtifacts.manifest, null, 2));
     await writeGeneratedFile(path.join(__dirname, 'toolverse-knowledge.json'), JSON.stringify(federationArtifacts.knowledge, null, 2));
+    const toolsIndexPayload = tools.map(t => ({
+        name: t.name,
+        slug: t.slug,
+        category: t.categoryName,
+        icon: t.icon,
+        desc: t.shortDesc,
+        keywords: Array.isArray(t.keywords) ? t.keywords : String(t.keywords || '').split(',').map(k => k.trim()).filter(Boolean)
+    }));
+    await writeGeneratedFile(
+        path.join(__dirname, 'js', 'tools-index.js'),
+        `window.TOOLVERSE_TOOLS = window.TOOLVERSE_TOOLS || ${JSON.stringify(toolsIndexPayload)};\n`
+    );
     
     const serviceWorker = `
-    const CACHE_NAME = 'toolverse-cache-v6';
+    const CACHE_NAME = 'toolverse-cache-v7';
     const CORE_ASSETS = [
         './',
         './index.html',
         './css/style.css',
         './css/tool-experience.css',
+        './css/toolverse-experience.css',
         './css/adaptive-ui.css',
         './js/main.js',
+        './js/tools-index.js',
         './js/tool-experience.js',
-        './js/toolverse-repair.js',
+        './js/toolverse-experience.js',
         './js/adaptive-entry.js',
         './js/shared/adaptive/adaptive-host.js',
         './js/shared/adaptive/adaptive-session.js',

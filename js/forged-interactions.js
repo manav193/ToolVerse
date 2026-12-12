@@ -27,6 +27,10 @@
   resolve();
 
   const openCommandBench = () => {
+    if (window.ToolVerseExperience?.openCommandPalette) {
+      window.ToolVerseExperience.openCommandPalette();
+      return;
+    }
     if (input) {
       input.scrollIntoView({ block: 'center', behavior: reducedMotion.matches ? 'auto' : 'smooth' });
       requestAnimationFrame(() => input.focus({ preventScroll: true }));
@@ -35,12 +39,10 @@
     const root = document.documentElement.dataset.basePath || '..';
     location.href = `${root}/index.html#command-bench`;
   };
-  document.querySelectorAll('[data-command-trigger]').forEach(button => button.addEventListener('click', openCommandBench));
-  document.addEventListener('keydown', event => {
-    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
-      event.preventDefault();
-      openCommandBench();
-    }
+  document.querySelectorAll('[data-command-trigger]').forEach(button => {
+    button.addEventListener('click', () => {
+      if (!window.ToolVerseExperience?.openCommandPalette) openCommandBench();
+    });
   });
   execute?.addEventListener('click', () => {
     const first = document.querySelector('#hero-search-results a');
