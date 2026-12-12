@@ -5,6 +5,8 @@ const CHAIN_KEY='toolverse:chain:v1';
 const CHAIN_TTL_MS=10*60*1000;
 const VAULT_DB_NAME='toolverse-vault';
 const VAULT_STORE='files';
+const VAULT_MAX_FILES=15;
+const VAULT_MAX_BYTES=25*1024*1024;
 const read=(key,fallback)=>{try{const raw=localStorage.getItem(STORAGE_PREFIX+key);return raw==null?fallback:JSON.parse(raw)}catch{return fallback}};
 const write=(key,value)=>{try{localStorage.setItem(STORAGE_PREFIX+key,JSON.stringify(value))}catch{}};
 const toolCards=()=>[...document.querySelectorAll('.arcade-tool-card')];
@@ -136,9 +138,59 @@ function openVaultDb(){
   return vaultDbPromise;
 }
 
+async function deleteVaultRecordRaw(id){
+  if(!id)return false;
+  const db=await openVaultDb();
+  if(db){
+    await new Promise(resolve=>{
+      try{
+        const tx=db.transaction(VAULT_STORE,'readwrite');
+        tx.objectStore(VAULT_STORE).delete(id);
+        tx.oncomplete=()=>resolve(true);
+        tx.onerror=()=>resolve(false);
+      }catch{resolve(false);}
+    });
+  }else{
+    const idx=memoryVault.findIndex(item=>item.id===id);
+    if(idx!==-1)memoryVault.splice(idx,1);
+  }
+  return true;
+}
+
+async function enforceVaultLimits(keepId=''){
+  const items=await ToolVerseVault.list();
+  let keptCount=0;
+  let keptBytes=0;
+  const toEvict=[];
+  for(const item of items){
+    const itemSize=Number(item.size)||0;
+    const isKeep=keepId&&item.id===keepId;
+    if(isKeep){
+      keptCount++;
+      keptBytes+=itemSize;
+      continue;
+    }
+    if(keptCount+1>VAULT_MAX_FILES||keptBytes+itemSize>VAULT_MAX_BYTES){
+      toEvict.push(item.id);
+    }else{
+      keptCount++;
+      keptBytes+=itemSize;
+    }
+  }
+  for(const evictId of toEvict){
+    await deleteVaultRecordRaw(evictId);
+  }
+}
+
 export const ToolVerseVault={
+  MAX_FILES:VAULT_MAX_FILES,
+  MAX_BYTES:VAULT_MAX_BYTES,
   async saveFile(fileOrBlob,{folder='uploaded',name,type,sourceTool}={}){
     if(!fileOrBlob||!fileOrBlob.size)return null;
+    if(fileOrBlob.size>VAULT_MAX_BYTES){
+      window.showToast?.('File exceeds the 25 MB local My Files limit and was not saved to the library.','info');
+      return null;
+    }
     const cleanFolder=folder==='final'?'final':'uploaded';
     const fileName=name||fileOrBlob.name||(cleanFolder==='final'?'output.bin':'uploaded-file');
     const fileType=type||fileOrBlob.type||'application/octet-stream';
@@ -173,6 +225,7 @@ export const ToolVerseVault={
     }else{
       memoryVault.unshift(record);
     }
+    await enforceVaultLimits(id);
     if(cleanFolder==='final'){
       latestFinalOutputs.set(tool,{blob:fileOrBlob,fileName,type:fileType});
     }
@@ -214,26 +267,13 @@ export const ToolVerseVault={
   },
   async remove(id){
     if(!id)return false;
-    const db=await openVaultDb();
-    if(db){
-      await new Promise(resolve=>{
-        try{
-          const tx=db.transaction(VAULT_STORE,'readwrite');
-          tx.objectStore(VAULT_STORE).delete(id);
-          tx.oncomplete=()=>resolve(true);
-          tx.onerror=()=>resolve(false);
-        }catch{resolve(false);}
-      });
-    }else{
-      const idx=memoryVault.findIndex(item=>item.id===id);
-      if(idx!==-1)memoryVault.splice(idx,1);
-    }
+    await deleteVaultRecordRaw(id);
     syncVaultUi();
     return true;
   },
   async clear(folder=''){
     const items=await this.list(folder);
-    for(const item of items)await this.remove(item.id);
+    for(const item of items)await deleteVaultRecordRaw(item.id);
     syncVaultUi();
   },
   async usage(){
@@ -652,6 +692,13 @@ async function resolveCurrentToolOutputBlob(){
       if(blob)return {blob,fileName:'barcode.png',title:'Barcode'};
     }
   }
+  if(slug==='salary-calculator'){
+    const rows=[...document.querySelectorAll('#salary-result-section tbody tr')];
+    if(rows.length){
+      const csv=['Period,Gross Income',...rows.map(r=>[...r.children].map(td=>`"${(td.textContent||'').replace(/"/g,'""')}"`).join(','))].join('\n');
+      return {blob:new Blob([csv],{type:'text/csv;charset=utf-8'}),fileName:'salary-breakdown.csv',title:'Salary Breakdown'};
+    }
+  }
   const latest=latestFinalOutputs.get(slug);
   if(latest?.blob)return {blob:latest.blob,fileName:latest.fileName||`${slug}_output`,title:document.querySelector('h1')?.textContent?.trim()||slug};
   const vaultFinals=await ToolVerseVault.list('final');
@@ -662,7 +709,7 @@ async function resolveCurrentToolOutputBlob(){
 
 function injectToolShareButtons(workspace){
   if(!workspace)return;
-  const selectors='button[id^="btnDownload_"], #img-download, #jp-convert, #download-btn, #qr-download-btn, #barcode-download-btn';
+  const selectors='button[id^="btnDownload_"], #img-download, #jp-convert, #download-btn, #qr-download-btn, #barcode-download-btn, #download-salary-btn';
   workspace.querySelectorAll(selectors).forEach(dlBtn=>{
     if(dlBtn.dataset.tvShareAttached==='true')return;
     dlBtn.dataset.tvShareAttached='true';
@@ -801,6 +848,12 @@ function initVaultCaptureAndUi(){
   syncVaultUi();
 }
 
+function syncBodyScrollLock(){
+  const vaultOpen=Boolean(document.querySelector('[data-tv-vault-drawer]:not([hidden])'));
+  const paletteOpen=Boolean(document.querySelector('[data-tv-command-dialog]'));
+  document.body.style.overflow=(vaultOpen||paletteOpen)?'hidden':'';
+}
+
 function ensureVaultDrawer(){
   let backdrop=document.querySelector('[data-tv-vault-drawer]');
   if(backdrop)return backdrop;
@@ -808,11 +861,15 @@ function ensureVaultDrawer(){
   backdrop.className='tv-vault-backdrop';
   backdrop.dataset.tvVaultDrawer='';
   backdrop.hidden=true;
-  backdrop.innerHTML=`<aside class="tv-vault-drawer" role="dialog" aria-modal="true" aria-labelledby="tv-vault-title"><div class="tv-vault-head"><div><h2 id="tv-vault-title">My Files</h2><p class="tv-vault-usage" data-tv-vault-usage>0 files · 0 B</p></div><button type="button" class="tv-vault-close" data-tv-vault-close aria-label="Close My Files">×</button></div><div class="tv-vault-tabs" role="tablist" aria-label="File folders"><button type="button" class="tv-vault-tab" role="tab" data-tv-vault-tab="uploaded" aria-selected="true">Uploaded Files</button><button type="button" class="tv-vault-tab" role="tab" data-tv-vault-tab="final" aria-selected="false">Final Outputs</button></div><div class="tv-vault-list" data-tv-vault-list></div></aside>`;
+  backdrop.innerHTML=`<aside class="tv-vault-drawer" role="dialog" aria-modal="true" aria-labelledby="tv-vault-title"><div class="tv-vault-head"><div><h2 id="tv-vault-title">My Files</h2><p class="tv-vault-usage" data-tv-vault-usage>0 files · 0 B</p></div><div class="tv-vault-head-actions"><button type="button" class="btn btn-ghost btn-sm tv-vault-clear" data-tv-vault-clear-all disabled>Clear All</button><button type="button" class="tv-vault-close" data-tv-vault-close aria-label="Close My Files">×</button></div></div><div class="tv-vault-tabs" role="tablist" aria-label="File folders"><button type="button" class="tv-vault-tab" role="tab" data-tv-vault-tab="uploaded" aria-selected="true">Uploaded Files</button><button type="button" class="tv-vault-tab" role="tab" data-tv-vault-tab="final" aria-selected="false">Final Outputs</button></div><div class="tv-vault-list" data-tv-vault-list></div></aside>`;
   document.body.appendChild(backdrop);
 
   backdrop.addEventListener('click',event=>{
     if(event.target===backdrop||event.target.closest('[data-tv-vault-close]')){closeVaultDrawer();return;}
+    if(event.target.closest('[data-tv-vault-clear-all]')){
+      ToolVerseVault.clear().then(()=>window.showToast?.('Cleared all saved files','info'));
+      return;
+    }
     const tabBtn=event.target.closest('[data-tv-vault-tab]');
     if(tabBtn){
       activeVaultTab=tabBtn.dataset.tvVaultTab==='final'?'final':'uploaded';
@@ -854,14 +911,16 @@ function openVaultDrawer(tab='uploaded'){
   const backdrop=ensureVaultDrawer();
   lastVaultFocus=document.activeElement;
   backdrop.hidden=false;
+  syncBodyScrollLock();
   renderVaultDrawer();
   backdrop.querySelector('[data-tv-vault-close]')?.focus();
 }
 
 function closeVaultDrawer(){
   const backdrop=document.querySelector('[data-tv-vault-drawer]');
-  if(!backdrop||backdrop.hidden)return;
+  if(!backdrop||backdrop.hidden){syncBodyScrollLock();return;}
   backdrop.hidden=true;
+  syncBodyScrollLock();
   lastVaultFocus?.focus?.();
   lastVaultFocus=null;
 }
@@ -871,7 +930,9 @@ async function renderVaultDrawer(){
   if(!backdrop||backdrop.hidden)return;
   const usage=await ToolVerseVault.usage();
   const usageEl=backdrop.querySelector('[data-tv-vault-usage]');
-  if(usageEl)usageEl.textContent=`${usage.count} file${usage.count===1?'':'s'} · ${formatVaultBytes(usage.bytes)} stored locally`;
+  if(usageEl)usageEl.textContent=`${usage.count} file${usage.count===1?'':'s'} (max ${VAULT_MAX_FILES}) · ${formatVaultBytes(usage.bytes)} / 25 MB`;
+  const clearBtn=backdrop.querySelector('[data-tv-vault-clear-all]');
+  if(clearBtn)clearBtn.disabled=usage.count===0;
 
   backdrop.querySelectorAll('[data-tv-vault-tab]').forEach(btn=>{
     btn.setAttribute('aria-selected',String(btn.dataset.tvVaultTab===activeVaultTab));
@@ -1160,15 +1221,16 @@ function installGlobalShortcuts(state){
       search?search.focus():openCommandPalette(state);
       return;
     }
-    if(event.key==='Escape')closeCommandPalette();
+    if(event.key==='Escape'){closeCommandPalette();closeVaultDrawer();}
   });
 }
 
 let lastPaletteFocus=null;
 function closeCommandPalette(){
   const dialog=document.querySelector('[data-tv-command-dialog]');
-  if(!dialog)return;
+  if(!dialog){syncBodyScrollLock();return;}
   dialog.remove();
+  syncBodyScrollLock();
   lastPaletteFocus?.focus?.();
   lastPaletteFocus=null;
 }
@@ -1185,6 +1247,7 @@ function openCommandPalette(state){
   dialog.dataset.tvCommandDialog='';
   dialog.innerHTML=`<section class="tv-command" role="dialog" aria-modal="true" aria-label="Tool command search"><div class="tv-command-head"><strong>Find any ToolVerse utility</strong><button type="button" data-tv-command-close aria-label="Close command search">×</button></div><input type="search" data-tv-command-input aria-label="Search tools by name, category, or keyword" placeholder="Search 70 tools by name, category, or keyword…" autocomplete="off"><div class="tv-command-results" role="listbox" data-tv-command-results></div><footer><span>↑↓ Navigate</span><span>Enter Open</span><span>Esc Close</span></footer></section>`;
   document.body.appendChild(dialog);
+  syncBodyScrollLock();
 
   const input=dialog.querySelector('[data-tv-command-input]');
   const results=dialog.querySelector('[data-tv-command-results]');

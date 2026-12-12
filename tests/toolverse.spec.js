@@ -976,4 +976,85 @@ test.describe('ToolVerse Vault, Smart Search & 70-Tool Health', () => {
       expect(check.hasWorkspace && check.inputCount > 0 && check.controlCount > 0, `${localUrl} workspace controls`).toBe(true);
     }
   });
+
+  test('Page vertical scroll works freely on index and tool pages and modal scroll-lock clears on close/Escape', async ({ page }) => {
+    // 1. Homepage initial vertical scroll via mouse wheel
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/');
+    await page.waitForFunction(() => Boolean(window.ToolVerseExperience));
+    const homeOverflow = await page.evaluate(() => getComputedStyle(document.body).overflowY);
+    expect(homeOverflow).not.toBe('hidden');
+    await page.mouse.wheel(0, 600);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+
+    // Open My Files -> body overflow locked -> Escape closes & clears lock -> wheel still scrolls
+    await page.locator('[data-tv-files-trigger]').click();
+    await expect(page.locator('[data-tv-vault-drawer]')).toBeVisible();
+    expect(await page.evaluate(() => document.body.style.overflow)).toBe('hidden');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('[data-tv-vault-drawer]')).toBeHidden();
+    expect(await page.evaluate(() => document.body.style.overflow)).toBe('');
+
+    // Open Ctrl+K -> body overflow locked -> Escape closes & clears lock -> wheel scrolls further
+    await page.keyboard.press('Control+k');
+    await expect(page.locator('[data-tv-command-dialog]')).toBeVisible();
+    expect(await page.evaluate(() => document.body.style.overflow)).toBe('hidden');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('[data-tv-command-dialog]')).toBeHidden();
+    expect(await page.evaluate(() => document.body.style.overflow)).toBe('');
+
+    const beforeWheel = await page.evaluate(() => window.scrollY);
+    await page.mouse.wheel(0, 600);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(beforeWheel);
+
+    // 2. Tool page vertical scroll via mouse wheel + drawer/palette cycle
+    await page.goto('/tools/compress-image.html');
+    await page.waitForFunction(() => Boolean(window.ToolVerseExperience));
+    const toolOverflow = await page.evaluate(() => getComputedStyle(document.body).overflowY);
+    expect(toolOverflow).not.toBe('hidden');
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.mouse.wheel(0, 600);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+
+    await page.locator('[data-tv-files-trigger]').click();
+    expect(await page.evaluate(() => document.body.style.overflow)).toBe('hidden');
+    await page.locator('[data-tv-vault-close]').click();
+    expect(await page.evaluate(() => document.body.style.overflow)).toBe('');
+  });
+
+  test('ToolVerseVault enforces 15-file low-RAM cap and supports Clear All and Share/Save', async ({ page }) => {
+    await page.goto('/tools/compress-image.html');
+    await page.waitForFunction(() => Boolean(window.ToolVerseVault));
+
+    const countAfterCap = await page.evaluate(async () => {
+      await window.ToolVerseVault.clear();
+      for (let i = 1; i <= 17; i++) {
+        const blob = new Blob([`sample-payload-${i}-${'x'.repeat(200)}`], { type: 'text/plain' });
+        await window.ToolVerseVault.saveFile(blob, { folder: 'uploaded', name: `file-${i}.txt`, sourceTool: 'test' });
+      }
+      const list = await window.ToolVerseVault.list();
+      return { count: list.length, newest: list[0]?.name, hasOldest: list.some(x => x.name === 'file-1.txt') };
+    });
+
+    expect(countAfterCap.count).toBe(15);
+    expect(countAfterCap.newest).toBe('file-17.txt');
+    expect(countAfterCap.hasOldest).toBe(false);
+
+    // Open My Files drawer, verify Share / Save button exists and Clear All empties the library
+    await page.locator('[data-tv-files-trigger]').click();
+    const drawer = page.locator('[data-tv-vault-drawer]');
+    await expect(drawer.locator('[data-tv-vault-share]').first()).toBeVisible();
+    await drawer.locator('[data-tv-vault-clear-all]').click();
+    await expect(drawer.locator('[data-tv-vault-usage]')).toContainText('0 files');
+  });
+
+  test('Mobile 360x800 viewport has zero horizontal overflow across homepage and key tools', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    for (const route of ['/', '/tools/compress-image.html', '/tools/json-formatter.html', '/tools/merge-pdf.html', '/tools/emi-calculator.html']) {
+      await page.goto(route);
+      await page.waitForFunction(() => Boolean(window.ToolVerseExperience));
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(overflow, `${route} overflowed horizontally at 360px`).toBeLessThanOrEqual(1);
+    }
+  });
 });

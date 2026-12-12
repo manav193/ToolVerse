@@ -840,7 +840,7 @@ const buildApp = async () => {
     );
     
     const serviceWorker = `
-    const CACHE_NAME = 'toolverse-cache-v8';
+    const CACHE_NAME = 'toolverse-cache-v9';
     const CORE_ASSETS = [
         './',
         './index.html',
