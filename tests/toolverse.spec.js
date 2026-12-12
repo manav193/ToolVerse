@@ -828,3 +828,118 @@ test.describe('ToolVerse Productivity & Chaining', () => {
     await expect.poll(() => page.locator('#imgAfter_webp_converter').evaluate(img => img.naturalWidth)).toBe(20);
   });
 });
+
+test.describe('ToolVerse Vault, Smart Search & 70-Tool Health', () => {
+  test('ToolVerseVault persists uploaded and final files in IndexedDB and reuses them via My Files', async ({ page }) => {
+    await page.goto('/tools/compress-image.html');
+    await page.waitForFunction(() => window.ToolVerseVault);
+    const jpeg = await createImageFixture(page, { type: 'image/jpeg', width: 24, height: 14, name: 'vault-sample.jpg' });
+    await page.locator('#fileInput_compress_image').setInputFiles(jpeg);
+    await expect.poll(() => page.locator('#imgAfter_compress_image').evaluate(img => img.naturalWidth)).toBe(24);
+
+    // Wait briefly for IndexedDB writes for both uploaded and final image
+    await expect.poll(async () => {
+      return await page.evaluate(async () => {
+        const up = await window.ToolVerseVault.list('uploaded');
+        const fin = await window.ToolVerseVault.list('final');
+        return { up: up.length, fin: fin.length };
+      });
+    }).toEqual({ up: 1, fin: 1 });
+
+    // Open My Files from header and verify both tabs + storage indicator
+    await page.locator('[data-tv-files-trigger]').click();
+    const drawer = page.locator('[data-tv-vault-drawer]');
+    await expect(drawer).toBeVisible();
+    await expect(drawer.locator('[data-tv-vault-usage]')).toContainText('2 files');
+    await expect(drawer.locator('[data-tv-vault-list]')).toContainText('vault-sample.jpg');
+
+    await drawer.locator('[data-tv-vault-tab="final"]').click();
+    await expect(drawer.locator('[data-tv-vault-list]')).toContainText('compress-image_result');
+    await drawer.locator('[data-tv-vault-close]').click();
+    await expect(drawer).toBeHidden();
+
+    // Navigate to another upload tool and pick from My Files in 1 click
+    await page.goto('/tools/webp-converter.html');
+    await page.waitForFunction(() => window.ToolVerseVault);
+    await page.locator('[data-tv-pick-files]').click();
+    await expect(drawer).toBeVisible();
+    await drawer.locator('[data-tv-vault-use]').first().click();
+
+    await expect(drawer).toBeHidden();
+    await expect.poll(() => page.locator('#imgAfter_webp_converter').evaluate(img => img.naturalWidth)).toBe(24);
+  });
+
+  test('Smart query and near-match 404 paths redirect directly to the closest tool page', async ({ page }) => {
+    await page.goto('/?q=pdf+converter');
+    await expect(page).toHaveURL(/\/tools\/(?:pdf-to-jpg|jpg-to-pdf)\.html$/);
+
+    await page.goto('/404.html?q=image+compressor');
+    await expect(page).toHaveURL(/\/tools\/compress-image\.html$/);
+
+    await page.goto('/image-compressor');
+    await expect(page).toHaveURL(/\/tools\/compress-image\.html$/);
+  });
+
+  test('All 70 tools pass SEO, functional input/action rendering, and zero runtime errors', async ({ page }) => {
+    test.setTimeout(120000);
+    expect(toolUrls).toHaveLength(70);
+
+    for (const prodUrl of toolUrls) {
+      const localUrl = new URL(prodUrl).pathname.replace(/^\/ToolVerse/, '');
+      const errors = [];
+      const onPageErr = err => errors.push(`pageerror: ${err.message}`);
+      const onConsole = msg => {
+        if (msg.type() === 'error') errors.push(`console: ${msg.text()}`);
+      };
+      page.on('pageerror', onPageErr);
+      page.on('console', onConsole);
+
+      await page.goto(localUrl, { waitUntil: 'domcontentloaded' });
+      const check = await page.evaluate(() => {
+        const ws = document.querySelector('.tool-interface-body');
+        const inputs = ws ? ws.querySelectorAll('input, textarea, select, [role="button"].drop-zone') : [];
+        const buttons = ws ? ws.querySelectorAll('button, input, textarea, select') : [];
+        const schemas = [...document.querySelectorAll('script[type="application/ld+json"]')].map(s => {
+          try { return JSON.parse(s.textContent)['@type']; } catch { return ''; }
+        });
+
+        if (ws) {
+          ws.querySelectorAll('input:not([type="file"]):not([type="checkbox"]):not([type="radio"]):not([readonly]), textarea:not([readonly])').forEach(el => {
+            if (el.type === 'number') el.value = '10';
+            else if (el.type === 'date') el.value = '2025-01-15';
+            else if (el.type === 'color') el.value = '#6366f1';
+            else if (!el.value) el.value = 'sample';
+            el.dispatchEvent(new Event('input', { bubbles: true }));
+            el.dispatchEvent(new Event('change', { bubbles: true }));
+          });
+          const primaryBtn = ws.querySelector('button.btn-primary:not(:disabled)');
+          if (primaryBtn && !/download/i.test(primaryBtn.textContent || '')) primaryBtn.click();
+        }
+
+        return {
+          h1Count: document.querySelectorAll('h1').length,
+          hasTitle: document.title.trim().length > 0,
+          hasMetaDesc: Boolean(document.querySelector('meta[name="description"]')?.getAttribute('content')),
+          hasCanonical: Boolean(document.querySelector('link[rel="canonical"]')?.getAttribute('href')),
+          hasSoftwareSchema: schemas.includes('SoftwareApplication'),
+          hasFaqSchema: schemas.includes('FAQPage'),
+          hasWorkspace: Boolean(ws),
+          inputCount: inputs.length,
+          controlCount: buttons.length
+        };
+      });
+
+      page.off('pageerror', onPageErr);
+      page.off('console', onConsole);
+
+      expect(errors, `${localUrl} had runtime errors: ${errors.join('; ')}`).toEqual([]);
+      expect(check.h1Count, `${localUrl} H1 count`).toBe(1);
+      expect(check.hasTitle, `${localUrl} title`).toBe(true);
+      expect(check.hasMetaDesc, `${localUrl} meta description`).toBe(true);
+      expect(check.hasCanonical, `${localUrl} canonical`).toBe(true);
+      expect(check.hasSoftwareSchema, `${localUrl} SoftwareApplication schema`).toBe(true);
+      expect(check.hasFaqSchema, `${localUrl} FAQPage schema`).toBe(true);
+      expect(check.hasWorkspace && check.inputCount > 0 && check.controlCount > 0, `${localUrl} workspace controls`).toBe(true);
+    }
+  });
+});

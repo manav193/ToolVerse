@@ -69,8 +69,8 @@ const normalizeToolPageDefinition = (tool) => {
         name,
         categoryName: tool.categoryName || (category && category.name) || tool.category,
         shortDesc: description,
-        metaTitle: tool.metaTitle || `${name} Online | ToolVerse`,
-        metaDescription: tool.metaDescription || description,
+        metaTitle: tool.metaTitle || `${name} - Free Online Tool | ToolVerse`,
+        metaDescription: tool.metaDescription || `${description} Runs fast and privately in your browser.`,
         keywords: tool.keywords || []
     };
 };
@@ -202,7 +202,11 @@ const buildToolPage = async (tool) => {
         tool = enhancePdfTool(tool);
     }
     tool = normalizeToolPageDefinition(tool);
-    const validFaqs = normalizeFaqs(tool.faqs);
+    const parsedFaqs = normalizeFaqs(tool.faqs);
+    const validFaqs = parsedFaqs.length > 0 ? parsedFaqs : [
+        { q: `Is ${tool.name} free and private?`, a: `Yes. ${tool.name} runs locally in your browser with no file uploads or account required.` },
+        { q: `How do I use ${tool.name}?`, a: `${tool.shortDesc} Open the tool workspace above, provide your input, and get instant results.` }
+    ];
     const workspaceVariant = getToolWorkspaceVariant(tool);
     const categorySlug = getCanonicalCategorySlug(tool);
     const hasHowTo = Array.isArray(tool.howToUse) && tool.howToUse.length > 0;
@@ -225,10 +229,13 @@ const buildToolPage = async (tool) => {
         "@context": "https://schema.org",
         "@type": "SoftwareApplication",
         "name": tool.name,
+        "url": `${baseUrl}/tools/${tool.slug}.html`,
         "operatingSystem": "Any",
         "applicationCategory": "BrowserApplication",
         "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
-        "description": tool.shortDesc
+        "description": tool.shortDesc,
+        ...(asStringArray(tool.keywords).length ? { "keywords": asStringArray(tool.keywords).join(', ') } : {}),
+        ...(asStringArray(tool.features).length ? { "featureList": asStringArray(tool.features) } : {})
     };
 
     // Generate FAQ Schema
@@ -296,6 +303,7 @@ const buildToolPage = async (tool) => {
     <meta property="og:title" content="${tool.metaTitle}">
     <meta property="og:description" content="${tool.metaDescription}">
     <meta property="og:url" content="${baseUrl}/tools/${tool.slug}.html">
+    <meta property="og:site_name" content="ToolVerse">
     <meta property="og:type" content="website">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="${tool.metaTitle}">
@@ -823,7 +831,7 @@ const buildApp = async () => {
     );
     
     const serviceWorker = `
-    const CACHE_NAME = 'toolverse-cache-v7';
+    const CACHE_NAME = 'toolverse-cache-v8';
     const CORE_ASSETS = [
         './',
         './index.html',
@@ -915,6 +923,8 @@ const buildApp = async () => {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Page Not Found - ToolVerse</title>
     <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/adaptive-ui.css">
+    <link rel="stylesheet" href="/css/toolverse-experience.css">
 </head>
 <body style="display: flex; flex-direction: column; min-height: 100vh;">
     ${headerComponent.replace(/\{\{BASE_URL\}\}/g, '').replace(/\{\{SITE_NAME\}\}/g, 'ToolVerse')}
@@ -922,16 +932,15 @@ const buildApp = async () => {
     <div style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 2rem;">
         <h1 style="font-size: 6rem; margin: 0; color: var(--accent);">404</h1>
         <h2 style="margin-bottom: 2rem;">Oops! Page not found.</h2>
-        <p style="margin-bottom: 2rem;">The tool or page you are looking for does not exist.</p>
+        <p id="not-found-status" style="margin-bottom: 2rem;">The tool or page you are looking for does not exist.</p>
         <a href="/" class="btn btn-primary">Go to Homepage</a>
     </div>
     
     ${footerComponent.replace(/\{\{BASE_URL\}\}/g, '')}
     
-    <script>
-        window.TOOLVERSE_TOOLS = ${JSON.stringify(tools.map(t => ({ name: t.name, slug: t.slug, category: t.categoryName, icon: t.icon })))};
-    </script>
+    <script src="/js/tools-index.js" defer></script>
     <script src="/js/main.js" defer></script>
+    <script src="/js/adaptive-entry.js" type="module"></script>
 </body>
 </html>`;
     const min404 = await minifyHTML(html404);
@@ -973,7 +982,7 @@ const buildApp = async () => {
         sitemap += `    <url>
         <loc>${baseUrl}/tools/${t.slug}.html</loc>
         <lastmod>${date}</lastmod>
-        <priority>0.8</priority>
+        <priority>0.9</priority>
     </url>\n`;
     });
     pagesData.forEach(p => {

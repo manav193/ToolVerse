@@ -3,12 +3,15 @@ import { createProjectEvent } from './nimo-core/federation/project-events.js';
 const STORAGE_PREFIX='toolverse:';
 const CHAIN_KEY='toolverse:chain:v1';
 const CHAIN_TTL_MS=10*60*1000;
+const VAULT_DB_NAME='toolverse-vault';
+const VAULT_STORE='files';
 const read=(key,fallback)=>{try{const raw=localStorage.getItem(STORAGE_PREFIX+key);return raw==null?fallback:JSON.parse(raw)}catch{return fallback}};
 const write=(key,value)=>{try{localStorage.setItem(STORAGE_PREFIX+key,JSON.stringify(value))}catch{}};
 const toolCards=()=>[...document.querySelectorAll('.arcade-tool-card')];
 const toolMeta=card=>({href:card.getAttribute('href'),name:card.querySelector('h3')?.textContent?.trim()||'Tool',category:card.dataset.category||'utility',description:card.querySelector('p')?.textContent?.trim()||''});
 const escapeHtml=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[char]));
 const pageBasePrefix=()=>(location.pathname.includes('/tools/')||location.pathname.includes('/pages/'))?'../':'';
+const siteRootPrefix=()=>location.pathname.startsWith('/ToolVerse/')?'/ToolVerse/':'/';
 const currentToolSlug=()=>{const match=location.pathname.match(/\/tools\/([^/]+?)(?:\.html)?$/);return match?match[1]:'';};
 
 const TEXT_CHAIN_TOOLS={
@@ -98,22 +101,329 @@ export const ToolVerseChain={
   }
 };
 
+function formatVaultBytes(bytes){
+  if(!Number.isFinite(bytes)||bytes<1)return '0 B';
+  const units=['B','KB','MB','GB'];
+  const i=Math.min(Math.floor(Math.log(bytes)/Math.log(1024)),units.length-1);
+  const val=bytes/(1024**i);
+  return `${i===0?val:val.toFixed(val>=10?1:2)} ${units[i]}`;
+}
+
+let vaultDbPromise=null;
+const memoryVault=[];
+const recentVaultDedupe=new Map();
+
+function openVaultDb(){
+  if(vaultDbPromise)return vaultDbPromise;
+  if(typeof indexedDB==='undefined')return Promise.resolve(null);
+  vaultDbPromise=new Promise(resolve=>{
+    try{
+      const req=indexedDB.open(VAULT_DB_NAME,1);
+      req.onupgradeneeded=()=>{
+        const db=req.result;
+        if(!db.objectStoreNames.contains(VAULT_STORE)){
+          const store=db.createObjectStore(VAULT_STORE,{keyPath:'id'});
+          store.createIndex('folder','folder',{unique:false});
+          store.createIndex('createdAt','createdAt',{unique:false});
+        }
+      };
+      req.onsuccess=()=>resolve(req.result);
+      req.onerror=()=>resolve(null);
+    }catch{
+      resolve(null);
+    }
+  });
+  return vaultDbPromise;
+}
+
+export const ToolVerseVault={
+  async saveFile(fileOrBlob,{folder='uploaded',name,type,sourceTool}={}){
+    if(!fileOrBlob||!fileOrBlob.size)return null;
+    const cleanFolder=folder==='final'?'final':'uploaded';
+    const fileName=name||fileOrBlob.name||(cleanFolder==='final'?'output.bin':'uploaded-file');
+    const fileType=type||fileOrBlob.type||'application/octet-stream';
+    const tool=sourceTool||currentToolSlug()||'ToolVerse';
+    const dedupeKey=`${cleanFolder}|${fileName}|${fileOrBlob.size}|${tool}`;
+    const last=recentVaultDedupe.get(dedupeKey)||0;
+    if(Date.now()-last<1500)return null;
+    recentVaultDedupe.set(dedupeKey,Date.now());
+
+    const id=(typeof crypto!=='undefined'&&crypto.randomUUID)?crypto.randomUUID():`tv-${Date.now()}-${Math.random().toString(36).slice(2,8)}`;
+    const record={
+      id,
+      name:fileName,
+      type:fileType,
+      size:fileOrBlob.size,
+      folder:cleanFolder,
+      sourceTool:tool,
+      createdAt:Date.now(),
+      blob:fileOrBlob
+    };
+
+    const db=await openVaultDb();
+    if(db){
+      await new Promise(resolve=>{
+        try{
+          const tx=db.transaction(VAULT_STORE,'readwrite');
+          tx.objectStore(VAULT_STORE).put(record);
+          tx.oncomplete=()=>resolve(true);
+          tx.onerror=()=>resolve(false);
+        }catch{resolve(false);}
+      });
+    }else{
+      memoryVault.unshift(record);
+    }
+    syncVaultUi();
+    return id;
+  },
+  async list(folder=''){
+    const db=await openVaultDb();
+    let items=[];
+    if(db){
+      items=await new Promise(resolve=>{
+        try{
+          const tx=db.transaction(VAULT_STORE,'readonly');
+          const req=tx.objectStore(VAULT_STORE).getAll();
+          req.onsuccess=()=>resolve(Array.isArray(req.result)?req.result:[]);
+          req.onerror=()=>resolve([]);
+        }catch{resolve([]);}
+      });
+    }else{
+      items=[...memoryVault];
+    }
+    if(folder)items=items.filter(item=>item.folder===folder);
+    return items.sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+  },
+  async get(id){
+    if(!id)return null;
+    const db=await openVaultDb();
+    if(db){
+      return await new Promise(resolve=>{
+        try{
+          const tx=db.transaction(VAULT_STORE,'readonly');
+          const req=tx.objectStore(VAULT_STORE).get(id);
+          req.onsuccess=()=>resolve(req.result||null);
+          req.onerror=()=>resolve(null);
+        }catch{resolve(null);}
+      });
+    }
+    return memoryVault.find(item=>item.id===id)||null;
+  },
+  async remove(id){
+    if(!id)return false;
+    const db=await openVaultDb();
+    if(db){
+      await new Promise(resolve=>{
+        try{
+          const tx=db.transaction(VAULT_STORE,'readwrite');
+          tx.objectStore(VAULT_STORE).delete(id);
+          tx.oncomplete=()=>resolve(true);
+          tx.onerror=()=>resolve(false);
+        }catch{resolve(false);}
+      });
+    }else{
+      const idx=memoryVault.findIndex(item=>item.id===id);
+      if(idx!==-1)memoryVault.splice(idx,1);
+    }
+    syncVaultUi();
+    return true;
+  },
+  async clear(folder=''){
+    const items=await this.list(folder);
+    for(const item of items)await this.remove(item.id);
+    syncVaultUi();
+  },
+  async usage(){
+    const items=await this.list();
+    return {count:items.length,bytes:items.reduce((sum,item)=>sum+(Number(item.size)||0),0)};
+  },
+  async useInCurrentTool(id){
+    const record=await this.get(id);
+    if(!record||!record.blob)return false;
+    const fileInput=document.querySelector('.tool-workspace input[type="file"], .tool-interface-body input[type="file"]');
+    if(!fileInput){
+      window.showToast?.('Open an upload tool to use this file.','info');
+      return false;
+    }
+    const accept=String(fileInput.getAttribute('accept')||'').toLowerCase();
+    const isPdf=/pdf/i.test(record.type)||/\.pdf$/i.test(record.name);
+    const isImage=/^image\//i.test(record.type)||/\.(png|jpe?g|webp|gif|bmp|ico|svg)$/i.test(record.name);
+    if(accept.includes('pdf')&&!accept.includes('image')&&!isPdf){
+      window.showToast?.('Selected file is not a PDF. Choose a PDF file for this tool.','error');
+      return false;
+    }
+    if(accept.includes('image')&&!accept.includes('pdf')&&!isImage){
+      window.showToast?.('Selected file is not an image. Choose an image file for this tool.','error');
+      return false;
+    }
+
+    let blob=record.blob;
+    let fileName=record.name||'file';
+    let fileType=record.type||blob.type||'application/octet-stream';
+    if(fileInput.id==='jp-input'&&fileType!=='image/jpeg'){
+      try{
+        const url=URL.createObjectURL(blob);
+        const img=new Image();
+        img.src=url;
+        await new Promise((res,rej)=>{img.onload=res;img.onerror=rej;});
+        URL.revokeObjectURL(url);
+        const cvs=document.createElement('canvas');
+        cvs.width=img.naturalWidth||img.width;
+        cvs.height=img.naturalHeight||img.height;
+        const ctx=cvs.getContext('2d');
+        ctx.fillStyle='#ffffff';
+        ctx.fillRect(0,0,cvs.width,cvs.height);
+        ctx.drawImage(img,0,0);
+        blob=await new Promise(res=>cvs.toBlob(res,'image/jpeg',0.92));
+        fileType='image/jpeg';
+        fileName=fileName.replace(/\.[^.]+$/,'.jpg');
+      }catch{}
+    }
+
+    const file=new File([blob],fileName,{type:fileType});
+    const dt=new DataTransfer();
+    dt.items.add(file);
+    fileInput.dataset.tvInjecting='true';
+    try{
+      fileInput.files=dt.files;
+      fileInput.dispatchEvent(new Event('change',{bubbles:true}));
+    }finally{
+      delete fileInput.dataset.tvInjecting;
+    }
+    closeVaultDrawer();
+    window.showToast?.(`Loaded ${fileName} from My Files`,'success');
+    return true;
+  }
+};
+
+export function resolveToolMatch(query,toolsList=getAllTools()){
+  const raw=String(query||'').trim();
+  if(!raw||!toolsList?.length)return null;
+  const cleaned=raw.replace(/\.html$/i,'').replace(/^\/?tools\//i,'').replace(/[-_/]+/g,' ').trim();
+  if(!cleaned)return null;
+  const exactSlug=raw.toLowerCase().replace(/\.html$/i,'').replace(/^\/?tools\//i,'').replace(/^\/+|\/+$/g,'');
+  const direct=toolsList.find(t=>String(t.slug||'').toLowerCase()===exactSlug);
+  if(direct)return{tool:direct,score:2000};
+
+  const stopwords=new Set(['a','an','the','to','for','of','in','on','and','or','with','online','free','tool','tools','page','html','htm','index','app','file','files','non','existent']);
+  const aliasMap={
+    compressor:'compress',compression:'compress',compressing:'compress',
+    converter:'convert',convertor:'convert',converting:'convert',
+    resizer:'resize',resizing:'resize',
+    cropper:'crop',cropping:'crop',
+    rotator:'rotate',rotating:'rotate',
+    formatter:'format',beautifier:'format',prettier:'format',pretty:'format',
+    minifier:'minify',minifying:'minify',
+    generator:'generate',creator:'generate',maker:'generate',
+    calculator:'calculate',calc:'calculate',
+    counter:'count',decoder:'decode',encoder:'encode',
+    merger:'merge',splitter:'split',optimizer:'optimize',
+    remover:'remove',extractor:'extract',tester:'test'
+  };
+  const stem=w=>{
+    const clean=w.toLowerCase().replace(/[^a-z0-9]/g,'');
+    if(!clean)return '';
+    if(aliasMap[clean])return aliasMap[clean];
+    return clean.replace(/(?:ing|ers?|or|ies|s)$/,m=>m==='ies'?'y':'');
+  };
+
+  const queryTokens=cleaned.toLowerCase().split(/\s+/).filter(Boolean);
+  const meaningfulTokens=queryTokens.filter(t=>!stopwords.has(t)).map(stem).filter(Boolean);
+  if(!meaningfulTokens.length)return null;
+
+  let best=null;
+  for(const tool of toolsList){
+    const slugText=String(tool.slug||'').replace(/-/g,' ').toLowerCase();
+    const nameText=String(tool.name||'').toLowerCase();
+    const kwText=Array.isArray(tool.keywords)?tool.keywords.join(' ').toLowerCase():String(tool.keywords||'').toLowerCase();
+    const catText=String(tool.category||'').toLowerCase();
+    const descText=String(tool.description||tool.desc||'').toLowerCase();
+    const allStems=new Set(`${slugText} ${nameText} ${kwText} ${catText} ${descText}`.split(/[^a-z0-9]+/).map(stem).filter(Boolean));
+    const titleStems=new Set(`${slugText} ${nameText} ${kwText}`.split(/[^a-z0-9]+/).map(stem).filter(Boolean));
+
+    let matched=0;
+    let titleMatches=0;
+    for(const tok of meaningfulTokens){
+      if(titleStems.has(tok)){matched++;titleMatches++;}
+      else if(allStems.has(tok)){matched++;}
+    }
+    if(matched===0)continue;
+    const coverage=matched/meaningfulTokens.length;
+    if(coverage<0.5||(meaningfulTokens.length>=2&&matched<2&&titleMatches===0))continue;
+
+    let score=matched*120+titleMatches*90+coverage*100;
+    const firstSlugToken=stem(slugText.split(/\s+/)[0]||'');
+    if(meaningfulTokens[0]&&firstSlugToken===meaningfulTokens[0])score+=60;
+    if(nameText.includes(cleaned.toLowerCase()))score+=150;
+    if(!best||score>best.score)best={tool,score};
+  }
+  return(best&&best.score>=180)?best:null;
+}
+
+function handleSmartQueryAnd404(){
+  const tools=getAllTools();
+  if(!tools.length)return;
+  const params=new URLSearchParams(location.search);
+  const explicitTool=params.get('tool');
+  const query=params.get('q');
+  const path=location.pathname;
+  const is404=/\/404(?:\.html)?$/i.test(path)||Boolean(document.querySelector('h1')?.textContent?.trim()==='404');
+
+  if(explicitTool){
+    const match=resolveToolMatch(explicitTool,tools);
+    if(match&&match.tool.slug!==currentToolSlug()){
+      location.replace(`${siteRootPrefix()}tools/${match.tool.slug}.html`);
+      return;
+    }
+  }
+  if(query&&(is404||path==='/'||path.endsWith('/index.html'))){
+    const match=resolveToolMatch(query,tools);
+    if(match){
+      location.replace(`${siteRootPrefix()}tools/${match.tool.slug}.html`);
+      return;
+    }
+  }
+  if(is404&&!/^\/404(?:\.html)?$/i.test(path)){
+    const match=resolveToolMatch(path,tools);
+    if(match){
+      location.replace(`${siteRootPrefix()}tools/${match.tool.slug}.html`);
+    }
+  }
+}
+
 export function initToolVerseExperience(){
   if(window.ToolVerseExperience)return window.ToolVerseExperience;
   ensureStyles();
   const state={favorites:new Set(read('favorites',[])),recent:read('recent',[]),density:read('density','comfortable'),lastFilter:read('filter','all')};
-  const api={state,chain:ToolVerseChain,refresh:()=>refreshAll(state),clearPreferences:()=>clearPreferences(state),openCommandPalette:()=>openCommandPalette(state)};
+  const api={state,chain:ToolVerseChain,vault:ToolVerseVault,resolveToolMatch,refresh:()=>refreshAll(state),clearPreferences:()=>clearPreferences(state),openCommandPalette:()=>openCommandPalette(state),openFilesDrawer:tab=>openVaultDrawer(tab)};
   window.ToolVerseExperience=api;
   window.ToolVerseChain=ToolVerseChain;
+  window.ToolVerseVault=ToolVerseVault;
+  window.ToolVerseResolveTool=resolveToolMatch;
 
+  handleSmartQueryAnd404();
   document.documentElement.dataset.toolDensity=state.density;
   trackCurrentTool(state);
   enhanceHomepage(state);
   initUtilityRepair();
   initToolChaining();
+  initVaultCaptureAndUi();
+  focusActiveToolWorkspace();
   installGlobalShortcuts(state);
   installNetworkStatus();
   return api;
+}
+
+function focusActiveToolWorkspace(){
+  if(!currentToolSlug()||location.hash)return;
+  requestAnimationFrame(()=>{
+    const ws=document.querySelector('.tool-workspace');
+    if(!ws||window.scrollY>0)return;
+    const rect=ws.getBoundingClientRect();
+    if(rect.top>window.innerHeight*0.45){
+      ws.scrollIntoView({block:'start',behavior:'auto'});
+    }
+  });
 }
 
 function ensureStyles(){
@@ -264,6 +574,213 @@ function updateEmptyState(){
   const empty=document.querySelector('.tv-empty-state');if(!empty)return;empty.hidden=toolCards().some(card=>!card.hidden);
 }
 
+const trackedBlobUrls=new Map();
+let activeVaultTab='uploaded';
+let lastVaultFocus=null;
+
+function initVaultCaptureAndUi(){
+  if(!window.__tvVaultHooksInstalled){
+    window.__tvVaultHooksInstalled=true;
+    const origCreateObjectURL=URL.createObjectURL.bind(URL);
+    const origRevokeObjectURL=URL.revokeObjectURL.bind(URL);
+    URL.createObjectURL=function(obj){
+      const url=origCreateObjectURL(obj);
+      if(obj instanceof Blob){
+        if(trackedBlobUrls.size>30){
+          const oldest=trackedBlobUrls.keys().next().value;
+          trackedBlobUrls.delete(oldest);
+        }
+        trackedBlobUrls.set(url,obj);
+      }
+      return url;
+    };
+    URL.revokeObjectURL=function(url){
+      setTimeout(()=>trackedBlobUrls.delete(url),4000);
+      return origRevokeObjectURL(url);
+    };
+
+    const origAnchorClick=HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click=function(){
+      try{
+        if(this.hasAttribute('download')&&this.href){
+          const name=this.getAttribute('download')||'output';
+          const tracked=trackedBlobUrls.get(this.href);
+          if(tracked&&tracked.size>0){
+            ToolVerseVault.saveFile(tracked,{folder:'final',name,sourceTool:currentToolSlug()||'ToolVerse'});
+          }else if(this.href.startsWith('data:')){
+            const blob=dataUrlToBlob(this.href);
+            if(blob.size>0)ToolVerseVault.saveFile(blob,{folder:'final',name,sourceTool:currentToolSlug()||'ToolVerse'});
+          }
+        }
+      }catch{}
+      return origAnchorClick.apply(this,arguments);
+    };
+
+    document.addEventListener('change',event=>{
+      const input=event.target;
+      if(!input?.matches?.('input[type="file"]')||input.dataset.tvInjecting==='true')return;
+      if(!input.files?.length)return;
+      const slug=currentToolSlug()||'ToolVerse';
+      for(const file of input.files){
+        if(file&&file.size>0){
+          ToolVerseVault.saveFile(file,{folder:'uploaded',name:file.name,type:file.type,sourceTool:slug});
+        }
+      }
+    });
+
+    document.addEventListener('drop',event=>{
+      if(event.defaultPrevented&&!event.target.closest('[data-pdf-tool], .drop-zone'))return;
+      const zone=event.target.closest('.drop-zone, [data-pdf-tool], [data-image-tool]');
+      if(!zone||!event.dataTransfer?.files?.length)return;
+      const slug=currentToolSlug()||'ToolVerse';
+      for(const file of event.dataTransfer.files){
+        if(file&&file.size>0){
+          ToolVerseVault.saveFile(file,{folder:'uploaded',name:file.name,type:file.type,sourceTool:slug});
+        }
+      }
+    });
+
+    document.addEventListener('load',event=>{
+      const img=event.target;
+      if(!(img instanceof HTMLImageElement)||!img.id?.startsWith('imgAfter_')||!img.src||!img.naturalWidth)return;
+      const slug=currentToolSlug()||'image-tool';
+      const cfg=IMAGE_CHAIN_TOOLS[slug]||{};
+      const tracked=trackedBlobUrls.get(img.src);
+      if(tracked&&tracked.size>0){
+        ToolVerseVault.saveFile(tracked,{folder:'final',name:`${slug}_result.${cfg.outExt||'png'}`,type:tracked.type||cfg.outMime||'image/png',sourceTool:slug});
+        return;
+      }
+      try{
+        const dataUrl=exportImageElementToDataUrl(img,cfg);
+        if(dataUrl){
+          const blob=dataUrlToBlob(dataUrl);
+          ToolVerseVault.saveFile(blob,{folder:'final',name:`${slug}_result.${cfg.outExt||'png'}`,type:blob.type,sourceTool:slug});
+        }
+      }catch{}
+    },true);
+  }
+
+  document.querySelectorAll('[data-tv-files-trigger]').forEach(btn=>{
+    if(btn.dataset.tvBound==='true')return;
+    btn.dataset.tvBound='true';
+    btn.addEventListener('click',()=>openVaultDrawer(activeVaultTab));
+  });
+
+  const workspace=document.querySelector('.tool-workspace, .tool-interface-body');
+  if(workspace){
+    workspace.querySelectorAll('.drop-zone').forEach(zone=>{
+      const next=zone.nextElementSibling;
+      if(next?.classList?.contains('tv-pick-files-wrap')||zone.parentElement?.querySelector('.tv-pick-files-wrap'))return;
+      const wrap=document.createElement('div');
+      wrap.className='tv-pick-files-wrap';
+      wrap.innerHTML='<button type="button" class="btn btn-secondary btn-sm tv-pick-files-btn" data-tv-pick-files>📁 Pick from My Files</button>';
+      wrap.querySelector('[data-tv-pick-files]').addEventListener('click',()=>openVaultDrawer('uploaded'));
+      zone.insertAdjacentElement('afterend',wrap);
+    });
+  }
+
+  syncVaultUi();
+}
+
+function ensureVaultDrawer(){
+  let backdrop=document.querySelector('[data-tv-vault-drawer]');
+  if(backdrop)return backdrop;
+  backdrop=document.createElement('div');
+  backdrop.className='tv-vault-backdrop';
+  backdrop.dataset.tvVaultDrawer='';
+  backdrop.hidden=true;
+  backdrop.innerHTML=`<aside class="tv-vault-drawer" role="dialog" aria-modal="true" aria-labelledby="tv-vault-title"><div class="tv-vault-head"><div><h2 id="tv-vault-title">My Files</h2><p class="tv-vault-usage" data-tv-vault-usage>0 files · 0 B</p></div><button type="button" class="tv-vault-close" data-tv-vault-close aria-label="Close My Files">×</button></div><div class="tv-vault-tabs" role="tablist" aria-label="File folders"><button type="button" class="tv-vault-tab" role="tab" data-tv-vault-tab="uploaded" aria-selected="true">Uploaded Files</button><button type="button" class="tv-vault-tab" role="tab" data-tv-vault-tab="final" aria-selected="false">Final Outputs</button></div><div class="tv-vault-list" data-tv-vault-list></div></aside>`;
+  document.body.appendChild(backdrop);
+
+  backdrop.addEventListener('click',event=>{
+    if(event.target===backdrop||event.target.closest('[data-tv-vault-close]')){closeVaultDrawer();return;}
+    const tabBtn=event.target.closest('[data-tv-vault-tab]');
+    if(tabBtn){
+      activeVaultTab=tabBtn.dataset.tvVaultTab==='final'?'final':'uploaded';
+      renderVaultDrawer();
+      return;
+    }
+    const useBtn=event.target.closest('[data-tv-vault-use]');
+    if(useBtn){ToolVerseVault.useInCurrentTool(useBtn.dataset.tvVaultUse);return;}
+    const dlBtn=event.target.closest('[data-tv-vault-download]');
+    if(dlBtn){downloadVaultItem(dlBtn.dataset.tvVaultDownload);return;}
+    const delBtn=event.target.closest('[data-tv-vault-delete]');
+    if(delBtn){ToolVerseVault.remove(delBtn.dataset.tvVaultDelete);}
+  });
+
+  backdrop.addEventListener('keydown',event=>{
+    if(event.key==='Escape'){event.preventDefault();closeVaultDrawer();}
+  });
+  return backdrop;
+}
+
+async function downloadVaultItem(id){
+  const record=await ToolVerseVault.get(id);
+  if(!record||!record.blob)return;
+  const url=URL.createObjectURL(record.blob);
+  const a=document.createElement('a');
+  a.href=url;
+  a.download=record.name||'toolverse-file';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1500);
+}
+
+function openVaultDrawer(tab='uploaded'){
+  activeVaultTab=tab==='final'?'final':'uploaded';
+  const backdrop=ensureVaultDrawer();
+  lastVaultFocus=document.activeElement;
+  backdrop.hidden=false;
+  renderVaultDrawer();
+  backdrop.querySelector('[data-tv-vault-close]')?.focus();
+}
+
+function closeVaultDrawer(){
+  const backdrop=document.querySelector('[data-tv-vault-drawer]');
+  if(!backdrop||backdrop.hidden)return;
+  backdrop.hidden=true;
+  lastVaultFocus?.focus?.();
+  lastVaultFocus=null;
+}
+
+async function renderVaultDrawer(){
+  const backdrop=document.querySelector('[data-tv-vault-drawer]');
+  if(!backdrop||backdrop.hidden)return;
+  const usage=await ToolVerseVault.usage();
+  const usageEl=backdrop.querySelector('[data-tv-vault-usage]');
+  if(usageEl)usageEl.textContent=`${usage.count} file${usage.count===1?'':'s'} · ${formatVaultBytes(usage.bytes)} stored locally`;
+
+  backdrop.querySelectorAll('[data-tv-vault-tab]').forEach(btn=>{
+    btn.setAttribute('aria-selected',String(btn.dataset.tvVaultTab===activeVaultTab));
+  });
+
+  const items=await ToolVerseVault.list(activeVaultTab);
+  const listEl=backdrop.querySelector('[data-tv-vault-list]');
+  if(!listEl)return;
+  const hasUploadInput=Boolean(document.querySelector('.tool-workspace input[type="file"], .tool-interface-body input[type="file"]'));
+  if(!items.length){
+    listEl.innerHTML=`<div class="tv-vault-empty">No ${activeVaultTab==='final'?'final outputs':'uploaded files'} saved yet. Files processed in ToolVerse stay stored locally in your browser.</div>`;
+    return;
+  }
+  listEl.innerHTML=items.map(item=>{
+    const date=new Date(item.createdAt||Date.now()).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+    const useButton=hasUploadInput
+      ? `<button type="button" class="btn btn-primary btn-sm" data-tv-vault-use="${escapeHtml(item.id)}">Use in Current Tool</button>`
+      : `<button type="button" class="btn btn-secondary btn-sm" disabled title="Open a file upload tool to use this file">Use in Current Tool</button>`;
+    return `<article class="tv-vault-item" data-tv-vault-item="${escapeHtml(item.id)}"><div class="tv-vault-item__meta"><strong>${escapeHtml(item.name)}</strong><span>${escapeHtml(formatVaultBytes(item.size))} · ${escapeHtml(item.sourceTool||'ToolVerse')} · ${escapeHtml(date)}</span></div><div class="tv-vault-item__actions">${useButton}<button type="button" class="btn btn-secondary btn-sm" data-tv-vault-download="${escapeHtml(item.id)}">Download</button><button type="button" class="btn btn-ghost btn-sm" data-tv-vault-delete="${escapeHtml(item.id)}">Delete</button></div></article>`;
+  }).join('');
+}
+
+async function syncVaultUi(){
+  const usage=await ToolVerseVault.usage();
+  document.querySelectorAll('[data-tv-files-count]').forEach(badge=>{
+    badge.textContent=String(usage.count);
+    badge.hidden=usage.count===0;
+  });
+  await renderVaultDrawer();
+}
+
 function initToolChaining(){
   const slug=currentToolSlug();
   if(!slug)return;
@@ -361,8 +878,13 @@ function applyIncomingChain(pending,textCfg,imgCfg,workspace){
       const file=new File([blob],name,{type:blob.type||'image/png'});
       const dt=new DataTransfer();
       dt.items.add(file);
-      fileInput.files=dt.files;
-      fileInput.dispatchEvent(new Event('change',{bubbles:true}));
+      fileInput.dataset.tvInjecting='true';
+      try{
+        fileInput.files=dt.files;
+        fileInput.dispatchEvent(new Event('change',{bubbles:true}));
+      }finally{
+        delete fileInput.dataset.tvInjecting;
+      }
       showChainBanner(workspace,pending.sourceName);
     }).catch(()=>{});
   }
