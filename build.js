@@ -591,53 +591,42 @@ const buildApp = async () => {
         tools.some(tool => getToolCategory(tool).slug === category.slug)
     );
 
+    const CATEGORY_SVG_ICONS = {
+        pdf: '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 15h6"/><path d="M9 11h2"/></svg>',
+        image: '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>',
+        developer: '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/><line x1="14" y1="4" x2="10" y2="20"/></svg>',
+        text: '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/></svg>',
+        student: '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5"/></svg>',
+        calculator: '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2.5"/><line x1="8" y1="6" x2="16" y2="6"/><circle cx="8.5" cy="11" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="11" r="1" fill="currentColor" stroke="none"/><circle cx="15.5" cy="11" r="1" fill="currentColor" stroke="none"/><circle cx="8.5" cy="15" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="15" r="1" fill="currentColor" stroke="none"/><path d="M15.5 14v4"/></svg>',
+        utility: '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>'
+    };
+
     const arcadeFiltersHTML = catalogCategories.map(category => {
         const count = tools.filter(tool => getToolCategory(tool).slug === category.slug).length;
-        return `<button type="button" class="arcade-filter" id="${category.slug}" data-filter="${category.slug}" aria-pressed="false" aria-controls="tools-arcade-grid">
+        return `<button type="button" class="arcade-filter arcade-filter--${category.slug}" id="${category.slug}" data-filter="${category.slug}" aria-pressed="false" aria-controls="tools-arcade-grid">
             <span>${category.name}</span><span class="arcade-filter-count" aria-hidden="true">${count}</span>
         </button>`;
     }).join('');
 
-    const arcadeCardsHTML = tools.map((tool, index) => {
+    const arcadeCardsHTML = tools.map((tool) => {
         const category = getToolCategory(tool);
         const categoryName = tool.categoryName || category.name;
         const toolName = tool.name || tool.title || tool.slug.replace(/-/g, ' ').replace(/\b\w/g, letter => letter.toUpperCase());
         const toolDescription = tool.shortDesc || tool.description || 'Open this browser-powered tool.';
-        const rawIcon = String(tool.icon || '').trim();
-        const catalogIcon = !rawIcon || /\bfa(?:s|r|b|l|d)?\b|fa-|undefined|null/i.test(rawIcon) ? category.icon : rawIcon;
+        const categorySvg = CATEGORY_SVG_ICONS[category.slug] || CATEGORY_SVG_ICONS.utility;
         const repairAttribute = tool.slug === 'compress-image' ? ' data-repair-utility="compress-image"' : '';
-        const variant = index % 11 === 0 ? ' instrument-card--wide' : index % 7 === 0 ? ' instrument-card--active' : ' instrument-card--compact';
-        return `<a href="tools/${tool.slug}.html" class="arcade-tool-card instrument-card${variant}" data-category="${category.slug}" data-tool-id="${tool.slug}"${repairAttribute} aria-label="Open ${toolName}, ${categoryName}">
+        return `<a href="tools/${tool.slug}.html" class="arcade-tool-card tool-card arcade-tool-card--${category.slug}" data-category="${category.slug}" data-tool-id="${tool.slug}"${repairAttribute} aria-label="Open ${escapeHtml(toolName)}, ${escapeHtml(categoryName)}">
             <div class="arcade-card-meta">
-                <span class="arcade-card-icon" aria-hidden="true">${catalogIcon}</span>
-                <span class="arcade-card-category">${categoryName}</span>
+                <span class="arcade-card-icon arcade-card-icon--${category.slug}" aria-hidden="true">${categorySvg}</span>
             </div>
-            <h3>${toolName}</h3>
-            <p>${toolDescription}</p>
-            <span class="arcade-card-action" aria-hidden="true">Open tool <span>→</span></span>
+            <h3>${escapeHtml(toolName)}</h3>
+            <p>${escapeHtml(toolDescription)}</p>
+            <div class="arcade-card-footer">
+                <span class="arcade-card-category arcade-card-tag--${category.slug}">${escapeHtml(categoryName)}</span>
+                <span class="arcade-card-action" aria-hidden="true">Open tool <span>→</span></span>
+            </div>
         </a>`;
     }).join('');
-
-    const bayMotif = slug => ['text', 'image', 'pdf', 'calculator', 'developer'].includes(slug) ? slug : 'student';
-    const toolBaysHTML = catalogCategories.map((category, index) => {
-        const categoryTools = tools.filter(tool => getToolCategory(tool).slug === category.slug).map(normalizeToolPageDefinition);
-        const featured = categoryTools[0];
-        const previews = categoryTools.slice(0, 4);
-        return `<article class="forge-bay forge-bay--${bayMotif(category.slug)}" id="${category.slug}" tabindex="-1" data-bay="${category.slug}">
-            <div class="forge-bay__top"><span class="forge-bay__id">Bay ${String(index + 1).padStart(2, '0')} / ${category.slug}</span><span class="forge-bay__count">${String(categoryTools.length).padStart(2, '0')} tools</span></div>
-            <span class="forge-bay__motif" aria-hidden="true"></span>
-            <h3>${escapeHtml(category.name)}</h3><p class="forge-bay__purpose">${escapeHtml(category.description)}</p>
-            ${featured ? `<a class="forge-bay__featured" href="tools/${featured.slug}.html">${escapeHtml(featured.name)}</a>` : ''}
-            <nav class="forge-bay__index" aria-label="${escapeHtml(category.name)} quick index">${previews.map(tool => `<a href="tools/${tool.slug}.html">${escapeHtml(tool.name)}</a>`).join('')}</nav>
-        </article>`;
-    }).join('');
-
-    const activeTools = ['compress-image', 'word-counter', 'emi-calculator'].map(slug => tools.find(tool => tool.slug === slug)).filter(Boolean).map(normalizeToolPageDefinition);
-    const activeInstrumentsHTML = activeTools.map((tool, index) => `<article class="active-instrument active-instrument--${index === 0 ? 'featured' : 'compact'}">
-        <span class="forge-label">Active ${String(index + 1).padStart(2, '0')} / ${escapeHtml(tool.categoryName)}</span>
-        <a class="active-instrument__route" href="tools/${tool.slug}.html" aria-label="Open ${escapeHtml(tool.name)}">↗</a>
-        <h3>${escapeHtml(tool.name)}</h3><p>${escapeHtml(tool.shortDesc)}</p><span class="active-instrument__flow">Input → Process → Output</span>
-    </article>`).join('');
 
     let homepageHTML = `<!DOCTYPE html>
 <html lang="en" data-theme="light">
@@ -656,108 +645,84 @@ const buildApp = async () => {
 <body class="homepage forge-home" data-forge-interface>
     ${headerComponent.replace(/\{\{BASE_URL\}\}/g, '.').replace(/\{\{SITE_NAME\}\}/g, 'ToolVerse')}
     
-    <section class="clean-hero" id="hero-section" aria-labelledby="hero-title">
-        <div class="hero-stage">
+    <section class="clean-hero tv-compact-hero" id="hero-section" aria-labelledby="hero-title">
+        <div class="container tv-hero-grid">
             <div class="hero-content">
-                <h1 class="hero-title" id="hero-title">70 TOOLS.<br>ONE TOOLKIT.</h1>
-                <p class="hero-subtitle">Fast. Private. Browser-powered.</p>
+                <div class="tv-hero-eyebrow">
+                    <span class="tv-hero-dot" aria-hidden="true"></span>
+                    <span>Fast · Private · 100% Local in Browser</span>
+                </div>
+                <h1 class="hero-title" id="hero-title">70 crafted utilities.<br><span>Zero uploads, instant results.</span></h1>
+                <p class="hero-subtitle">PDF, image, developer, text, student, and financial tools built for speed and privacy.</p>
                 <div class="hero-ctas">
-                    <a href="#search-section" class="btn btn-primary">Explore Tools</a>
-                    <a href="#search-section" class="btn btn-secondary">Find a Tool</a>
+                    <a href="#search-section" class="btn btn-primary btn-sm">Explore Tools</a>
+                    <a href="#tools-arcade" class="btn btn-secondary btn-sm">Browse Catalog</a>
                 </div>
             </div>
 
-            <div class="hero-wrench-container" id="hero-wrench-container">
-                <svg viewBox="0 0 960 340" class="premium-wrench-svg" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="wrench-title wrench-description">
-                    <title id="wrench-title">Forged steel combination wrench</title>
-                    <desc id="wrench-description">A broad combination wrench with an open jaw and a twelve-point box end.</desc>
-                    <defs>
-                        <linearGradient id="forged-steel" x1="0" y1="0" x2="0.92" y2="1">
-                            <stop offset="0" stop-color="#c9ced3" />
-                            <stop offset="0.16" stop-color="#858b94" />
-                            <stop offset="0.38" stop-color="#b5bac0" />
-                            <stop offset="0.61" stop-color="#666d76" />
-                            <stop offset="0.82" stop-color="#989ea6" />
-                            <stop offset="1" stop-color="#454b54" />
-                        </linearGradient>
-                        <linearGradient id="forged-edge" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0" stop-color="#e1e4e7" stop-opacity="0.52" />
-                            <stop offset="0.44" stop-color="#aeb4ba" stop-opacity="0.16" />
-                            <stop offset="1" stop-color="#252a32" stop-opacity="0.72" />
-                        </linearGradient>
-                        <linearGradient id="handle-bevel" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0" stop-color="#c7ccd1" stop-opacity="0.34" />
-                            <stop offset="0.34" stop-color="#7d848d" stop-opacity="0.18" />
-                            <stop offset="0.72" stop-color="#363b43" stop-opacity="0.46" />
-                            <stop offset="1" stop-color="#aeb4ba" stop-opacity="0.2" />
-                        </linearGradient>
-                        <filter id="wrench-shadow" x="-14%" y="-35%" width="132%" height="185%">
-                            <feDropShadow dx="15" dy="18" stdDeviation="15" flood-color="#000000" flood-opacity="0.48" />
-                            <feDropShadow dx="2" dy="4" stdDeviation="3" flood-color="#000000" flood-opacity="0.58" />
-                        </filter>
-                    </defs>
-
-                    <g filter="url(#wrench-shadow)">
-                        <path fill-rule="evenodd" d="M20 45C79 13 151 30 193 87C208 108 222 126 248 136L696 136C713 84 762 48 820 48C888 48 943 103 943 170C943 237 888 292 820 292C762 292 713 256 696 204L248 204C222 214 208 232 193 253C151 310 79 327 20 295L83 219C106 236 136 226 148 199C156 181 156 159 148 141C136 114 106 104 83 121L20 45ZM820 94L850 102L876 120L894 145L901 170L894 195L876 220L850 238L820 246L790 238L764 220L746 195L739 170L746 145L764 120L790 102L820 94Z" fill="url(#forged-steel)" stroke="url(#forged-edge)" stroke-width="4" stroke-linejoin="round" />
-
-                        <path d="M244 153C272 160 309 161 349 161H681C677 167 677 173 681 179H349C309 179 272 180 244 187C253 175 253 165 244 153Z" fill="url(#handle-bevel)" opacity="0.82" />
-                        <path d="M265 151H687" fill="none" stroke="#d8dce0" stroke-opacity="0.24" stroke-width="3" stroke-linecap="round" />
-                        <path d="M266 190H687" fill="none" stroke="#1f232b" stroke-opacity="0.72" stroke-width="4" stroke-linecap="round" />
-
-                        <path d="M29 48C84 24 145 42 181 93M29 292C84 316 145 298 181 247" fill="none" stroke="#dce0e3" stroke-opacity="0.22" stroke-width="4" stroke-linecap="round" />
-                        <path d="M86 121C107 107 135 116 148 141M86 219C107 233 135 224 148 199" fill="none" stroke="#343943" stroke-opacity="0.9" stroke-width="6" stroke-linecap="round" />
-
-                        <path d="M820 81C870 81 910 121 910 170C910 219 870 259 820 259C770 259 730 219 730 170C730 121 770 81 820 81Z" fill="none" stroke="#d9dde1" stroke-opacity="0.22" stroke-width="4" />
-                        <path d="M820 94L850 102L876 120L894 145L901 170L894 195L876 220L850 238L820 246L790 238L764 220L746 195L739 170L746 145L764 120L790 102Z" fill="none" stroke="#20252e" stroke-width="7" stroke-linejoin="bevel" />
-                        <path d="M790 103L820 95L850 103M894 145L901 170L894 195M850 237L820 245L790 237" fill="none" stroke="#d5d9dd" stroke-opacity="0.16" stroke-width="3" stroke-linecap="round" />
-                    </g>
-                </svg>
-            </div>
-        </div>
-    </section>
-    
-    <section class="section search-intro-section" id="search-section" aria-labelledby="search-section-title">
-        <div class="container">
-            <div class="search-entry animate-on-scroll">
-                <div class="search-intro">
-                    <h2 id="search-section-title">Find the right tool instantly</h2>
-                    <p>Search across all 70 browser-powered tools.</p>
-                </div>
+            <div class="tv-hero-search-col" id="search-section" role="search" aria-labelledby="search-section-title">
+                <h2 id="search-section-title" class="visually-hidden">Find the right tool instantly</h2>
                 <div class="search-panel">
                     <div class="search-container">
+                        <span class="tv-search-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                        </span>
                         <label for="hero-search" class="visually-hidden">Search all ToolVerse tools</label>
-                        <input type="text" id="hero-search" placeholder="Search tools, categories, or tasks..." autocomplete="off" role="combobox" aria-label="Search all ToolVerse tools" aria-autocomplete="list" aria-controls="hero-search-results" aria-expanded="false" aria-haspopup="listbox">
+                        <input type="text" id="hero-search" placeholder="Search 70 tools (e.g. JSON, Compress, Merge PDF, EMI)..." autocomplete="off" role="combobox" aria-label="Search all ToolVerse tools" aria-autocomplete="list" aria-controls="hero-search-results" aria-expanded="false" aria-haspopup="listbox">
+                        <button type="button" class="tv-search-kbd" data-command-trigger aria-label="Open Command Palette"><kbd>Ctrl</kbd><kbd>K</kbd></button>
                         <div id="hero-search-results" class="search-results" role="listbox" aria-label="Tool search results"></div>
                     </div>
                 </div>
-            </div>
-            <div class="stats-row animate-on-scroll">
-                ${homepageData.hero.stats.map(s => `
-                <div class="stat-box">
-                    <div class="stat-val" data-target="${s.value.replace(/[^0-9]/g, '')}">${s.value.replace(/[0-9]/g, '0')}</div>
-                    <div class="stat-label">${s.label}</div>
+                <div class="tv-hero-pills" aria-label="Platform highlights">
+                    <span class="tv-stat-pill"><strong>70</strong> Tools</span>
+                    <span class="tv-stat-pill"><strong>0</strong> Server Uploads</span>
+                    <span class="tv-stat-pill"><strong>PWA</strong> Offline Ready</span>
+                    <span class="tv-stat-pill"><strong>Chain</strong> Output → Input</span>
                 </div>
-                `).join('')}
+                <div class="hero-wrench-container" id="hero-wrench-container" aria-hidden="true">
+                    <svg viewBox="0 0 960 340" class="premium-wrench-svg" xmlns="http://www.w3.org/2000/svg">
+                        <defs>
+                            <linearGradient id="forged-steel" x1="0" y1="0" x2="0.92" y2="1">
+                                <stop offset="0" stop-color="#c9ced3" />
+                                <stop offset="0.38" stop-color="#b5bac0" />
+                                <stop offset="0.82" stop-color="#989ea6" />
+                                <stop offset="1" stop-color="#454b54" />
+                            </linearGradient>
+                            <linearGradient id="forged-edge" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="0" stop-color="#e1e4e7" stop-opacity="0.52" />
+                                <stop offset="1" stop-color="#252a32" stop-opacity="0.72" />
+                            </linearGradient>
+                            <linearGradient id="handle-bevel" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="0" stop-color="#c7ccd1" stop-opacity="0.34" />
+                                <stop offset="0.72" stop-color="#363b43" stop-opacity="0.46" />
+                            </linearGradient>
+                        </defs>
+                        <g>
+                            <path fill-rule="evenodd" d="M20 45C79 13 151 30 193 87C208 108 222 126 248 136L696 136C713 84 762 48 820 48C888 48 943 103 943 170C943 237 888 292 820 292C762 292 713 256 696 204L248 204C222 214 208 232 193 253C151 310 79 327 20 295L83 219C106 236 136 226 148 199C156 181 156 159 148 141C136 114 106 104 83 121L20 45ZM820 94L850 102L876 120L894 145L901 170L894 195L876 220L850 238L820 246L790 238L764 220L746 195L739 170L746 145L764 120L790 102L820 94Z" fill="url(#forged-steel)" stroke="url(#forged-edge)" stroke-width="4" stroke-linejoin="round" />
+                            <path d="M244 153C272 160 309 161 349 161H681C677 167 677 173 681 179H349C309 179 272 180 244 187C253 175 253 165 244 153Z" fill="url(#handle-bevel)" opacity="0.82" />
+                        </g>
+                    </svg>
+                </div>
             </div>
         </div>
     </section>
     
     <section class="section tools-arcade" id="tools-arcade" aria-labelledby="tools-arcade-title">
         <div class="container">
-            <div class="arcade-heading animate-on-scroll">
-                <p class="arcade-eyebrow">ToolVerse catalog</p>
+            <div class="arcade-heading tv-sr-heading">
                 <h2 id="tools-arcade-title">Tools Arcade</h2>
-                <p>Browse by category or open any tool instantly.</p>
             </div>
-            <div class="arcade-filter-shell animate-on-scroll">
+            <div class="arcade-filter-shell" data-tv-sticky-toolbar>
                 <div class="arcade-filters" role="group" aria-label="Filter tools by category">
                     <button type="button" class="arcade-filter active" id="all" data-filter="all" aria-pressed="true" aria-controls="tools-arcade-grid">
-                        <span>All tools</span><span class="arcade-filter-count" aria-hidden="true">${tools.length}</span>
+                        <span>All</span><span class="arcade-filter-count" aria-hidden="true">${tools.length}</span>
                     </button>
                     ${arcadeFiltersHTML}
                 </div>
             </div>
-            <p class="arcade-result-count" id="arcade-filter-status" aria-live="polite">Showing all ${tools.length} tools</p>
+            <div class="tv-arcade-meta-row">
+                <p class="arcade-result-count" id="arcade-filter-status" aria-live="polite">Showing all ${tools.length} tools</p>
+            </div>
             <div class="tools-arcade-grid" id="tools-arcade-grid">
                 ${arcadeCardsHTML}
             </div>
@@ -840,11 +805,12 @@ const buildApp = async () => {
     );
     
     const serviceWorker = `
-    const CACHE_NAME = 'toolverse-cache-v9';
+    const CACHE_NAME = 'toolverse-cache-v10';
     const CORE_ASSETS = [
         './',
         './index.html',
         './css/style.css',
+        './css/forged-system.css',
         './css/tool-experience.css',
         './css/toolverse-experience.css',
         './css/adaptive-ui.css',

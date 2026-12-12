@@ -506,18 +506,22 @@ function enhanceHomepage(state){
   const grid=document.getElementById('tools-arcade-grid');
   if(!grid)return;
   const container=grid.closest('.container');
+  const filterShell=container?.querySelector('.arcade-filter-shell');
   const heading=container?.querySelector('.arcade-heading');
-  const toolbar=document.createElement('section');
+  const toolbar=document.createElement('div');
   toolbar.className='tv-productivity-bar';
+  toolbar.setAttribute('role','region');
   toolbar.setAttribute('aria-label','ToolVerse productivity controls');
-  toolbar.innerHTML=`<div class="tv-productivity-copy"><span>PERSONAL TOOLKIT</span><strong>Pick up where you left off.</strong></div><div class="tv-productivity-actions"><button type="button" data-tv-command>⌘ Search</button><button type="button" data-tv-favorites>★ Favorites <b data-tv-favorite-count>0</b></button><button type="button" data-tv-density>${state.density==='compact'?'Comfortable':'Compact'} view</button><button type="button" data-tv-reset>Reset</button></div>`;
-  heading?.insertAdjacentElement('afterend',toolbar);
+  toolbar.innerHTML=`<div class="tv-productivity-copy"><span>PERSONAL TOOLKIT</span></div><div class="tv-productivity-actions"><button type="button" data-tv-command title="Open Command Palette (Ctrl+K)">⌘K Search</button><button type="button" data-tv-favorites>★ Favorites <b data-tv-favorite-count>0</b></button><button type="button" data-tv-density>${state.density==='compact'?'Comfortable':'Compact'} view</button><button type="button" data-tv-reset>Reset</button></div>`;
+  if(filterShell)filterShell.appendChild(toolbar);
+  else heading?.insertAdjacentElement('afterend',toolbar);
 
   const recent=document.createElement('section');
   recent.className='tv-recent-section';
   recent.dataset.tvRecent='';
+  recent.hidden=true;
   recent.setAttribute('aria-label','Recent and pinned tools');
-  toolbar.insertAdjacentElement('afterend',recent);
+  (filterShell||toolbar).insertAdjacentElement('afterend',recent);
 
   const empty=document.createElement('div');
   empty.className='tv-empty-state';
@@ -579,12 +583,12 @@ function refreshAll(state){
 function renderRecent(state){
   const host=document.querySelector('[data-tv-recent]');if(!host)return;
   const catalogByHref=new Map(toolCards().map(card=>[card.getAttribute('href'),toolMeta(card)]));
-  const pinnedItems=[...state.favorites].map(href=>catalogByHref.get(href)).filter(Boolean).map(item=>({...item,badge:'★ Pinned',isPinned:true}));
+  const pinnedItems=[...state.favorites].map(href=>catalogByHref.get(href)).filter(Boolean).map(item=>({...item,badge:'★',isPinned:true}));
   const pinnedHrefs=new Set(pinnedItems.map(item=>item.href));
-  const recentItems=state.recent.filter(item=>item&&item.href&&!pinnedHrefs.has(item.href)).slice(0,5).map(item=>({...item,badge:item.category||'Recent',isPinned:false}));
+  const recentItems=state.recent.filter(item=>item&&item.href&&!pinnedHrefs.has(item.href)).slice(0,5).map(item=>({...item,badge:'↺',isPinned:false}));
   const items=[...pinnedItems,...recentItems];
   host.hidden=!items.length;
-  host.innerHTML=items.length?`<div class="tv-section-heading"><span>RECENT &amp; PINNED</span>${state.recent.length?'<button type="button" data-tv-clear-recent>Clear recent</button>':''}</div><div class="tv-recent-grid">${items.map(item=>`<a class="${item.isPinned?'is-pinned':''}" href="${escapeHtml(item.href)}"><span>${escapeHtml(item.badge)}</span><strong>${escapeHtml(item.name)}</strong><small>Open tool →</small></a>`).join('')}</div>`:'';
+  host.innerHTML=items.length?`<div class="tv-recent-strip"><div class="tv-section-heading"><span>RECENT &amp; PINNED</span></div><div class="tv-recent-grid">${items.map(item=>`<a class="tv-recent-chip${item.isPinned?' is-pinned':''}" href="${escapeHtml(item.href)}"><span class="tv-chip-icon" aria-hidden="true">${escapeHtml(item.badge)}</span><strong>${escapeHtml(item.name)}</strong></a>`).join('')}</div>${state.recent.length?'<button type="button" class="tv-recent-clear" data-tv-clear-recent>Clear</button>':''}</div>`:'';
   host.querySelector('[data-tv-clear-recent]')?.addEventListener('click',()=>{state.recent=[];write('recent',[]);renderRecent(state)});
 }
 function rememberRecent(meta,state){
@@ -834,11 +838,18 @@ function initVaultCaptureAndUi(){
   const workspace=document.querySelector('.tool-workspace, .tool-interface-body');
   if(workspace){
     workspace.querySelectorAll('.drop-zone').forEach(zone=>{
+      if(!zone.querySelector('svg')&&!zone.querySelector('.tv-dropzone-glyph')){
+        const glyph=document.createElement('span');
+        glyph.className='tv-dropzone-glyph';
+        glyph.setAttribute('aria-hidden','true');
+        glyph.innerHTML='<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>';
+        zone.prepend(glyph);
+      }
       const next=zone.nextElementSibling;
       if(next?.classList?.contains('tv-pick-files-wrap')||zone.parentElement?.querySelector('.tv-pick-files-wrap'))return;
       const wrap=document.createElement('div');
       wrap.className='tv-pick-files-wrap';
-      wrap.innerHTML='<button type="button" class="btn btn-secondary btn-sm tv-pick-files-btn" data-tv-pick-files>📁 Pick from My Files</button>';
+      wrap.innerHTML='<button type="button" class="tv-pick-files-btn" data-tv-pick-files><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg><span>Pick from My Files</span></button>';
       wrap.querySelector('[data-tv-pick-files]').addEventListener('click',()=>openVaultDrawer('uploaded'));
       zone.insertAdjacentElement('afterend',wrap);
     });
@@ -948,10 +959,13 @@ async function renderVaultDrawer(){
   }
   listEl.innerHTML=items.map(item=>{
     const date=new Date(item.createdAt||Date.now()).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+    const rawExt=(String(item.name||'').split('.').pop()||'').toUpperCase();
+    const extLabel=/^[A-Z0-9]{2,5}$/.test(rawExt)?rawExt:(/pdf/i.test(item.type)?'PDF':/^image\//i.test(item.type)?'IMG':'FILE');
+    const extKind=/PDF/.test(extLabel)?'pdf':/^(PNG|JPG|JPEG|WEBP|GIF|SVG|ICO|IMG)$/.test(extLabel)?'image':/^(JSON|XML|JS|CSS|HTML|SQL)$/.test(extLabel)?'code':'file';
     const useButton=hasUploadInput
       ? `<button type="button" class="btn btn-primary btn-sm" data-tv-vault-use="${escapeHtml(item.id)}">Use in Current Tool</button>`
       : `<button type="button" class="btn btn-secondary btn-sm" disabled title="Open a file upload tool to use this file">Use in Current Tool</button>`;
-    return `<article class="tv-vault-item" data-tv-vault-item="${escapeHtml(item.id)}"><div class="tv-vault-item__meta"><strong>${escapeHtml(item.name)}</strong><span>${escapeHtml(formatVaultBytes(item.size))} · ${escapeHtml(item.sourceTool||'ToolVerse')} · ${escapeHtml(date)}</span></div><div class="tv-vault-item__actions">${useButton}<button type="button" class="btn btn-secondary btn-sm tv-share-btn" data-tv-vault-share="${escapeHtml(item.id)}">Share / Save</button><button type="button" class="btn btn-secondary btn-sm" data-tv-vault-download="${escapeHtml(item.id)}">Download</button><button type="button" class="btn btn-ghost btn-sm" data-tv-vault-delete="${escapeHtml(item.id)}">Delete</button></div></article>`;
+    return `<article class="tv-vault-item" data-tv-vault-item="${escapeHtml(item.id)}"><div class="tv-vault-item__top"><span class="tv-file-badge tv-file-badge--${extKind}">${escapeHtml(extLabel)}</span><div class="tv-vault-item__meta"><strong>${escapeHtml(item.name)}</strong><span>${escapeHtml(formatVaultBytes(item.size))} · ${escapeHtml(item.sourceTool||'ToolVerse')} · ${escapeHtml(date)}</span></div></div><div class="tv-vault-item__actions">${useButton}<button type="button" class="btn btn-secondary btn-sm tv-share-btn" data-tv-vault-share="${escapeHtml(item.id)}">Share / Save</button><button type="button" class="btn btn-secondary btn-sm" data-tv-vault-download="${escapeHtml(item.id)}">Download</button><button type="button" class="btn btn-ghost btn-sm" data-tv-vault-delete="${escapeHtml(item.id)}">Delete</button></div></article>`;
   }).join('');
 }
 
@@ -1245,7 +1259,7 @@ function openCommandPalette(state){
   const dialog=document.createElement('div');
   dialog.className='tv-command-backdrop';
   dialog.dataset.tvCommandDialog='';
-  dialog.innerHTML=`<section class="tv-command" role="dialog" aria-modal="true" aria-label="Tool command search"><div class="tv-command-head"><strong>Find any ToolVerse utility</strong><button type="button" data-tv-command-close aria-label="Close command search">×</button></div><input type="search" data-tv-command-input aria-label="Search tools by name, category, or keyword" placeholder="Search 70 tools by name, category, or keyword…" autocomplete="off"><div class="tv-command-results" role="listbox" data-tv-command-results></div><footer><span>↑↓ Navigate</span><span>Enter Open</span><span>Esc Close</span></footer></section>`;
+  dialog.innerHTML=`<section class="tv-command" role="dialog" aria-modal="true" aria-label="Tool command search"><div class="tv-command-head"><strong>Command Palette</strong><button type="button" data-tv-command-close aria-label="Close command search">×</button></div><div class="tv-command-search-wrap"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input type="search" data-tv-command-input aria-label="Search tools by name, category, or keyword" placeholder="Type a tool name, category, or task…" autocomplete="off"><kbd>ESC</kbd></div><div class="tv-command-results" role="listbox" data-tv-command-results></div><footer><span><kbd>↑↓</kbd> Navigate</span><span><kbd>↵</kbd> Open tool</span><span><kbd>Esc</kbd> Close</span></footer></section>`;
   document.body.appendChild(dialog);
   syncBodyScrollLock();
 
