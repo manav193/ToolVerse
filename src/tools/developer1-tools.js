@@ -218,7 +218,6 @@ module.exports = [
                 });
                 document.getElementById('html-output').value = formatted;
             } catch(e) {
-                console.error(e);
                 window.showToast('Error formatting HTML: ' + e.message, 'error');
             }
         });
@@ -289,7 +288,6 @@ module.exports = [
                 });
                 document.getElementById('css-output').value = formatted;
             } catch(e) {
-                console.error(e);
                 window.showToast('Error formatting CSS: ' + e.message, 'error');
             }
         });
@@ -360,7 +358,6 @@ module.exports = [
                 });
                 document.getElementById('js-output').value = formatted;
             } catch(e) {
-                console.error(e);
                 window.showToast('Error formatting JS: ' + e.message, 'error');
             }
         });
@@ -498,7 +495,6 @@ module.exports = [
                 const savings = ((1 - (result.code.length / input.length)) * 100).toFixed(2);
                 document.getElementById('js-min-status').textContent = \`Saved \${savings}% space\`;
             } catch(e) {
-                console.error(e);
                 window.showToast('Error minifying JS: ' + e.message, 'error');
             }
         });
@@ -633,8 +629,7 @@ module.exports = [
                 const formatted = window.sqlFormatter.format(input);
                 document.getElementById('sql-output').value = formatted;
             } catch(e) {
-                console.error(e);
-                window.showToast('Error formatting SQL', 'error');
+                window.showToast('Error formatting SQL: ' + e.message, 'error');
             }
         });
         

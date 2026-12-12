@@ -741,3 +741,90 @@ test.describe('Premium Interaction System', () => {
     expect(overflow).toBeLessThanOrEqual(1);
   });
 });
+
+test.describe('ToolVerse Productivity & Chaining', () => {
+  test('Ctrl+K command palette fuzzy-searches all 70 tools across pages and navigates on Enter', async ({ page }) => {
+    await page.goto('/tools/word-counter.html');
+    await page.waitForFunction(() => window.ToolVerseExperience && Array.isArray(window.TOOLVERSE_TOOLS));
+    await page.keyboard.press('Control+k');
+    const dialog = page.locator('[data-tv-command-dialog]');
+    await expect(dialog).toBeVisible();
+
+    const searchInput = dialog.locator('[data-tv-command-input]');
+    await searchInput.fill('jsfmt');
+    const firstResult = dialog.locator('[data-tv-command-results] a').first();
+    await expect(firstResult).toContainText('JSON Formatter');
+
+    await searchInput.press('Enter');
+    await expect(page).toHaveURL(/\/tools\/json-formatter\.html$/);
+  });
+
+  test('Recent & Pinned strip tracks up to 5 recent tools and persists favorites across reloads', async ({ page }) => {
+    for (const slug of ['word-counter', 'json-formatter', 'emi-calculator', 'base64-encode', 'hash-generator', 'case-converter']) {
+      await page.goto(`/tools/${slug}.html`);
+      await page.waitForFunction(() => window.ToolVerseExperience);
+    }
+
+    await page.goto('/');
+    await page.waitForFunction(() => window.ToolVerseExperience);
+    const wordCounterFav = page.locator('.arcade-tool-card[href="tools/word-counter.html"] [data-tv-favorite-tool]');
+    await wordCounterFav.click();
+
+    await page.reload();
+    await page.waitForFunction(() => window.ToolVerseExperience);
+    const strip = page.locator('[data-tv-recent]');
+    await expect(strip).toBeVisible();
+    await expect(strip.locator('a.is-pinned')).toContainText('Word Counter');
+    await expect(strip.locator('a:not(.is-pinned)')).toHaveCount(5);
+    await expect(strip.locator('a:not(.is-pinned)').first()).toContainText('Case Converter');
+  });
+
+  test('ToolVerseChain forwards text output from JSON Formatter to Base64 Encode with dismissible banner and TTL', async ({ page }) => {
+    await page.goto('/tools/json-formatter.html');
+    await page.waitForFunction(() => window.ToolVerseChain);
+    await page.locator('#json-input').fill('{"toolverse":true}');
+    await page.locator('#format-json-btn').click();
+    await expect(page.locator('#json-output')).toHaveValue(/"toolverse": true/);
+
+    await page.locator('#tv-chain-target-json-formatter').selectOption('base64-encode');
+    await page.locator('[data-tv-chain-send]').click();
+
+    await expect(page).toHaveURL(/\/tools\/base64-encode\.html$/);
+    const banner = page.locator('[data-tv-chain-banner]');
+    await expect(banner).toContainText('Loaded from JSON Formatter');
+    await expect(page.locator('#b64enc-input')).toHaveValue(/\"toolverse\": true/);
+    await expect(page.locator('#b64enc-output')).not.toHaveValue('');
+
+    await banner.locator('[data-tv-chain-dismiss]').click();
+    await expect(banner).toBeHidden();
+
+    // Expired TTL entries are discarded
+    const expired = await page.evaluate(() => {
+      sessionStorage.setItem('toolverse:chain:v1', JSON.stringify({
+        type: 'text',
+        payload: 'stale',
+        sourceSlug: 'json-formatter',
+        sourceName: 'JSON Formatter',
+        targetSlug: 'base64-encode',
+        expiresAt: Date.now() - 1000
+      }));
+      return window.ToolVerseChain.peek('base64-encode');
+    });
+    expect(expired).toBeNull();
+  });
+
+  test('ToolVerseChain forwards processed image from Compress Image to WebP Converter without re-uploading', async ({ page }) => {
+    await page.goto('/tools/compress-image.html');
+    await page.waitForFunction(() => window.ToolVerseChain);
+    const jpeg = await createImageFixture(page, { type: 'image/jpeg', width: 20, height: 12, name: 'pipeline.jpg' });
+    await page.locator('#fileInput_compress_image').setInputFiles(jpeg);
+    await expect.poll(() => page.locator('#imgAfter_compress_image').evaluate(img => img.naturalWidth)).toBe(20);
+
+    await page.locator('#tv-chain-target-compress-image').selectOption('webp-converter');
+    await page.locator('[data-tv-chain-send]').click();
+
+    await expect(page).toHaveURL(/\/tools\/webp-converter\.html$/);
+    await expect(page.locator('[data-tv-chain-banner]')).toContainText('Loaded from Compress Image');
+    await expect.poll(() => page.locator('#imgAfter_webp_converter').evaluate(img => img.naturalWidth)).toBe(20);
+  });
+});

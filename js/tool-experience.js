@@ -76,6 +76,7 @@
       badge.title = tier === 'Stable' ? 'Frequently used and broadly supported' : tier === 'Beta' ? 'Working tool with active refinement' : 'Depends on newer or less consistent browser capabilities';
       card.appendChild(badge);
 
+      if (card.classList.contains('arcade-tool-card')) { card.addEventListener('click', () => recordRecent(slug, titleFromCard(card), card.href)); return; }
       const favorite = document.createElement('button');
       favorite.type = 'button';
       favorite.className = 'tool-favorite';

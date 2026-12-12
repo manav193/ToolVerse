@@ -200,6 +200,7 @@ function decorateCard(card,state){
   const meta=toolMeta(card);
   card.dataset.toolName=meta.name.toLowerCase();
   card.dataset.toolSearch=`${meta.name} ${meta.category} ${meta.description}`.toLowerCase();
+  card.querySelector('.tool-favorite')?.remove();
   if(card.querySelector('[data-tv-favorite-tool]'))return;
   const button=document.createElement('button');
   button.type='button';button.className='tv-favorite-button';button.dataset.tvFavoriteTool=meta.href;
