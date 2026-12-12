@@ -1,6 +1,7 @@
 import { createProjectEvent } from './nimo-core/federation/project-events.js';
 
 const STORAGE_PREFIX='toolverse:';
+const HOME_INTRO_SESSION_KEY='tv_home_intro_seen';
 const CHAIN_KEY='toolverse:chain:v1';
 const CHAIN_TTL_MS=10*60*1000;
 const VAULT_DB_NAME='toolverse-vault';
@@ -452,6 +453,8 @@ export function initToolVerseExperience(){
   handleSmartQueryAnd404();
   document.documentElement.dataset.toolDensity=state.density;
   trackCurrentTool(state);
+  initHomepageEntrance();
+  initWorkflowShowcase(api);
   enhanceHomepage(state);
   initUtilityRepair();
   initToolChaining();
@@ -500,6 +503,112 @@ function getAllTools(){
     const m=toolMeta(card);
     return{slug:m.href?.match(/\/([^/]+)\.html$/)?.[1]||'',href:m.href,name:m.name,category:m.category,description:m.description,keywords:''};
   });
+}
+
+function initHomepageEntrance(){
+  if(currentToolSlug()||!document.body?.classList?.contains('homepage')||!document.getElementById('hero-section'))return;
+  if(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches)return;
+  try{
+    if(sessionStorage.getItem(HOME_INTRO_SESSION_KEY))return;
+    sessionStorage.setItem(HOME_INTRO_SESSION_KEY,'1');
+  }catch{
+    return;
+  }
+  const root=document.documentElement;
+  root.dataset.tvHomeIntroPlayed='once';
+  root.classList.add('tv-home-intro');
+  window.setTimeout(()=>root.classList.remove('tv-home-intro'),660);
+}
+
+function initWorkflowShowcase(api){
+  const root=document.querySelector('[data-tv-showcase-slides]');
+  if(!root||root.dataset.tvBound==='true')return;
+  root.dataset.tvBound='true';
+  const track=root.querySelector('[data-tv-showcase-track]');
+  const slides=[...root.querySelectorAll('[data-tv-slide]')];
+  const pills=[...root.querySelectorAll('[data-tv-slide-pill]')];
+  const prevBtn=root.querySelector('[data-tv-slide-prev]');
+  const nextBtn=root.querySelector('[data-tv-slide-next]');
+  if(!track||!slides.length)return;
+
+  const reducedMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  let index=0;
+  let paused=false;
+  let timer=0;
+
+  const goTo=(nextIndex)=>{
+    index=((nextIndex%slides.length)+slides.length)%slides.length;
+    track.style.transform=`translateX(-${index*100}%)`;
+    root.dataset.activeSlide=String(index);
+    pills.forEach((pill,i)=>{
+      const active=i===index;
+      pill.classList.toggle('is-active',active);
+      pill.setAttribute('aria-selected',String(active));
+    });
+    slides.forEach((slide,i)=>{
+      slide.setAttribute('aria-hidden',String(i!==index));
+    });
+  };
+
+  const stopAuto=()=>{if(timer){clearInterval(timer);timer=0;}};
+  const startAuto=()=>{
+    stopAuto();
+    if(paused||reducedMotion?.matches)return;
+    timer=window.setInterval(()=>{
+      if(!paused&&!document.hidden&&!reducedMotion?.matches)goTo(index+1);
+    },5200);
+  };
+
+  const setPaused=(state)=>{
+    paused=Boolean(state);
+    root.dataset.paused=String(paused);
+    paused?stopAuto():startAuto();
+  };
+
+  pills.forEach(pill=>{
+    pill.addEventListener('click',()=>{
+      goTo(Number(pill.dataset.tvSlidePill)||0);
+      startAuto();
+    });
+    pill.addEventListener('keydown',event=>{
+      if(event.key==='ArrowRight'){event.preventDefault();const next=(index+1)%slides.length;goTo(next);pills[next]?.focus();}
+      if(event.key==='ArrowLeft'){event.preventDefault();const prev=(index-1+slides.length)%slides.length;goTo(prev);pills[prev]?.focus();}
+    });
+  });
+
+  prevBtn?.addEventListener('click',()=>{goTo(index-1);startAuto();});
+  nextBtn?.addEventListener('click',()=>{goTo(index+1);startAuto();});
+
+  root.addEventListener('mouseenter',()=>setPaused(true));
+  root.addEventListener('mouseleave',()=>setPaused(false));
+  root.addEventListener('focusin',()=>setPaused(true));
+  root.addEventListener('focusout',event=>{
+    if(!root.contains(event.relatedTarget))setPaused(false);
+  });
+
+  let startX=0,startY=0,tracking=false;
+  root.addEventListener('touchstart',event=>{
+    const t=event.touches?.[0];
+    if(!t)return;
+    startX=t.clientX;startY=t.clientY;tracking=true;
+  },{passive:true});
+  root.addEventListener('touchend',event=>{
+    if(!tracking)return;
+    tracking=false;
+    const t=event.changedTouches?.[0];
+    if(!t)return;
+    const dx=t.clientX-startX;
+    const dy=t.clientY-startY;
+    if(Math.abs(dx)>36&&Math.abs(dx)>Math.abs(dy)*1.2){
+      dx<0?goTo(index+1):goTo(index-1);
+      startAuto();
+    }
+  },{passive:true});
+
+  reducedMotion?.addEventListener?.('change',startAuto);
+  if(api)api.setShowcaseSlide=goTo;
+  goTo(0);
+  startAuto();
 }
 
 function enhanceHomepage(state){

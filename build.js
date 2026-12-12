@@ -409,8 +409,10 @@ const buildToolPage = async (tool) => {
             
             <section class="tool-workspace tool-workspace--${workspaceVariant}" aria-labelledby="tool-workspace-title">
                 <div class="tool-workspace-heading">
-                    <p class="tool-section-kicker">Workspace</p>
-                    <h2 id="tool-workspace-title">Use ${tool.name}</h2>
+                    <div class="tool-workspace-heading__title">
+                        <p class="tool-section-kicker">Workspace</p>
+                        <h2 id="tool-workspace-title">Use ${tool.name}</h2>
+                    </div>
                 </div>
                 <div class="tool-interface-body">${toolHtmlContent}</div>
             </section>
@@ -646,6 +648,14 @@ const buildApp = async () => {
     ${headerComponent.replace(/\{\{BASE_URL\}\}/g, '.').replace(/\{\{SITE_NAME\}\}/g, 'ToolVerse')}
     
     <section class="clean-hero tv-compact-hero" id="hero-section" aria-labelledby="hero-title">
+        <svg class="tv-hero-gridlines" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+                <pattern id="tv-corp-grid" width="48" height="48" patternUnits="userSpaceOnUse">
+                    <path d="M 48 0 L 0 0 0 48" fill="none" stroke="currentColor" stroke-width="1" />
+                </pattern>
+            </defs>
+            <rect width="100%" height="100%" fill="url(#tv-corp-grid)" />
+        </svg>
         <div class="container tv-hero-grid">
             <div class="hero-content">
                 <div class="tv-hero-eyebrow">
@@ -711,6 +721,65 @@ const buildApp = async () => {
         <div class="container">
             <div class="arcade-heading tv-sr-heading">
                 <h2 id="tools-arcade-title">Tools Arcade</h2>
+            </div>
+            <div class="tv-showcase" data-tv-showcase-slides aria-roledescription="carousel" aria-label="ToolVerse workflow capabilities">
+                <div class="tv-showcase-bar">
+                    <div class="tv-showcase-tabs" role="tablist" aria-label="Workflow highlights">
+                        <button type="button" class="tv-showcase-pill is-active" role="tab" id="tv-slide-tab-0" aria-selected="true" aria-controls="tv-slide-panel-0" data-tv-slide-pill="0"><span>01</span> Local-First</button>
+                        <button type="button" class="tv-showcase-pill" role="tab" id="tv-slide-tab-1" aria-selected="false" aria-controls="tv-slide-panel-1" data-tv-slide-pill="1"><span>02</span> Tool Chaining</button>
+                        <button type="button" class="tv-showcase-pill" role="tab" id="tv-slide-tab-2" aria-selected="false" aria-controls="tv-slide-panel-2" data-tv-slide-pill="2"><span>03</span> Vault &amp; Ctrl+K</button>
+                    </div>
+                    <div class="tv-showcase-controls">
+                        <button type="button" class="tv-showcase-arrow" data-tv-slide-prev aria-label="Previous workflow slide">‹</button>
+                        <button type="button" class="tv-showcase-arrow" data-tv-slide-next aria-label="Next workflow slide">›</button>
+                    </div>
+                </div>
+                <div class="tv-showcase-viewport">
+                    <div class="tv-showcase-track" data-tv-showcase-track>
+                        <article class="tv-showcase-slide" role="tabpanel" id="tv-slide-panel-0" aria-labelledby="tv-slide-tab-0" data-tv-slide="0" aria-hidden="false">
+                            <span class="tv-showcase-icon tv-showcase-icon--emerald" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+                            </span>
+                            <div class="tv-showcase-copy">
+                                <strong>70 Local-First Tools</strong>
+                                <p>Instant browser execution with complete file privacy — zero server uploads across PDF, image, developer, and finance workflows.</p>
+                            </div>
+                            <div class="tv-showcase-diagram" aria-hidden="true">
+                                <span class="tv-node">Browser Engine</span>
+                                <span class="tv-node-sep">→</span>
+                                <span class="tv-node tv-node--accent">0 Bytes Uploaded</span>
+                            </div>
+                        </article>
+                        <article class="tv-showcase-slide" role="tabpanel" id="tv-slide-panel-1" aria-labelledby="tv-slide-tab-1" data-tv-slide="1" aria-hidden="true">
+                            <span class="tv-showcase-icon tv-showcase-icon--indigo" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><path d="M8.6 8.6 15.4 15.4"/><path d="M18 6h-5a3 3 0 0 0-3 3v1"/></svg>
+                            </span>
+                            <div class="tv-showcase-copy">
+                                <strong>Zero-Upload Tool Chaining</strong>
+                                <p>Pipe generated text or processed images directly into the next compatible utility in one click without intermediate disk downloads.</p>
+                            </div>
+                            <div class="tv-showcase-diagram" aria-hidden="true">
+                                <span class="tv-node">JSON / Compress</span>
+                                <span class="tv-node-sep">→</span>
+                                <span class="tv-node tv-node--accent">Base64 / WebP</span>
+                            </div>
+                        </article>
+                        <article class="tv-showcase-slide" role="tabpanel" id="tv-slide-panel-2" aria-labelledby="tv-slide-tab-2" data-tv-slide="2" aria-hidden="true">
+                            <span class="tv-showcase-icon tv-showcase-icon--violet" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><path d="M12 11v6"/><path d="M9 14h6"/></svg>
+                            </span>
+                            <div class="tv-showcase-copy">
+                                <strong>My Files Vault &amp; Ctrl+K Command Bench</strong>
+                                <p>Persistent IndexedDB file library for uploaded &amp; final outputs with instant fuzzy command navigation and offline PWA support.</p>
+                            </div>
+                            <div class="tv-showcase-diagram" aria-hidden="true">
+                                <span class="tv-node">IndexedDB Vault</span>
+                                <span class="tv-node-sep">·</span>
+                                <span class="tv-node tv-node--accent"><kbd>Ctrl K</kbd> PWA</span>
+                            </div>
+                        </article>
+                    </div>
+                </div>
             </div>
             <div class="arcade-filter-shell" data-tv-sticky-toolbar>
                 <div class="arcade-filters" role="group" aria-label="Filter tools by category">
@@ -805,7 +874,7 @@ const buildApp = async () => {
     );
     
     const serviceWorker = `
-    const CACHE_NAME = 'toolverse-cache-v10';
+    const CACHE_NAME = 'toolverse-cache-v11';
     const CORE_ASSETS = [
         './',
         './index.html',

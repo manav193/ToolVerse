@@ -47,19 +47,21 @@
 }
 
 body {
-  font-family: 'Inter', sans-serif;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-size: 15px;
   background-color: var(--bg);
   color: var(--text);
   line-height: 1.6;
   letter-spacing: -0.01em;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   overflow-x: hidden;
-  transition: background-color 0.3s, color 0.3s;
 }
 
 h1, h2, h3, h4, h5, h6 {
-  font-family: 'Outfit', sans-serif;
-  line-height: 1.2;
-  letter-spacing: -0.02em;
+  font-family: 'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  line-height: 1.18;
+  letter-spacing: -0.03em;
 }
 
 a {
@@ -1965,7 +1967,7 @@ a:hover {
   border: 1px solid var(--border);
   border-radius: 8px;
 }
-.tool-page--image .image-preview-grid:not([style*='display: none']) {
+.tool-page--image .image-preview-grid:not([style*='display: none']):not([style*='display:none']):not([hidden]) {
   display: grid !important;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.8rem !important;
@@ -2062,7 +2064,7 @@ a:hover {
   .image-file-metadata {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .tool-page--image .image-preview-grid:not([style*='display: none']),
+  .tool-page--image .image-preview-grid:not([style*='display: none']):not([style*='display:none']):not([hidden]),
   .tool-page--image #img-workspace > .grid-2 {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -2849,7 +2851,7 @@ a:hover {
 }
 .btn:active {
   --button-lift: 0px;
-  --button-scale: 0.982;
+  --button-scale: 0.985;
   transition-duration: var(--motion-fast);
 }
 .btn:focus-visible {
