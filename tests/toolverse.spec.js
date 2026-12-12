@@ -75,10 +75,11 @@ test.describe('ToolVerse Automated E2E Tests', () => {
     
     // The build script injects TOOLVERSE_TOOLS globally
     const toolsArrayLength = await page.evaluate(() => {
-      return window.TOOLVERSE_TOOLS ? window.TOOLVERSE_TOOLS.length : 0;
+      const list = Array.isArray(window.TOOLVERSE_TOOLS) ? window.TOOLVERSE_TOOLS : [];
+      return { total: list.length, incomplete: list.filter(t => !t.name || !t.slug || !t.category || !t.desc).length };
     });
     
-    expect(toolsArrayLength).toBe(70);
+    expect(toolsArrayLength).toEqual({ total: 70, incomplete: 0 });
   });
 
   test('SEO Tags exist on a sample tool page', async ({ page }) => {
@@ -86,7 +87,7 @@ test.describe('ToolVerse Automated E2E Tests', () => {
     if (toolUrls.length === 0) return;
     
     // Convert prod URL to local URL
-    const localUrl = toolUrls[0].replace('https://manav193.github.io/ToolVerse', '');
+    const localUrl = new URL(toolUrls[0]).pathname.replace(/^\/ToolVerse/, '');
     await page.goto(localUrl);
 
     // Assert Title exists
@@ -855,6 +856,18 @@ test.describe('ToolVerse Vault, Smart Search & 70-Tool Health', () => {
 
     await drawer.locator('[data-tv-vault-tab="final"]').click();
     await expect(drawer.locator('[data-tv-vault-list]')).toContainText('compress-image_result');
+
+    // Verify Download button works inside My Files drawer
+    const [vaultDownload] = await Promise.all([
+      page.waitForEvent('download'),
+      drawer.locator('[data-tv-vault-download]').first().click()
+    ]);
+    expect(vaultDownload.suggestedFilename()).toContain('compress-image_result');
+
+    // Verify Delete button removes the final item and updates usage indicator
+    await drawer.locator('[data-tv-vault-delete]').first().click();
+    await expect(drawer.locator('[data-tv-vault-usage]')).toContainText('1 file');
+
     await drawer.locator('[data-tv-vault-close]').click();
     await expect(drawer).toBeHidden();
 
@@ -873,11 +886,17 @@ test.describe('ToolVerse Vault, Smart Search & 70-Tool Health', () => {
     await page.goto('/?q=pdf+converter');
     await expect(page).toHaveURL(/\/tools\/(?:pdf-to-jpg|jpg-to-pdf)\.html$/);
 
+    await page.goto('/?tool=json-formatter');
+    await expect(page).toHaveURL(/\/tools\/json-formatter\.html$/);
+
     await page.goto('/404.html?q=image+compressor');
     await expect(page).toHaveURL(/\/tools\/compress-image\.html$/);
 
     await page.goto('/image-compressor');
     await expect(page).toHaveURL(/\/tools\/compress-image\.html$/);
+
+    await page.goto('/pdf-converter');
+    await expect(page).toHaveURL(/\/tools\/(?:pdf-to-jpg|jpg-to-pdf)\.html$/);
   });
 
   test('All 70 tools pass SEO, functional input/action rendering, and zero runtime errors', async ({ page }) => {
@@ -895,13 +914,18 @@ test.describe('ToolVerse Vault, Smart Search & 70-Tool Health', () => {
       page.on('console', onConsole);
 
       await page.goto(localUrl, { waitUntil: 'domcontentloaded' });
+      await page.waitForFunction(() => Boolean(window.ToolVerseExperience));
       const check = await page.evaluate(() => {
         const ws = document.querySelector('.tool-interface-body');
         const inputs = ws ? ws.querySelectorAll('input, textarea, select, [role="button"].drop-zone') : [];
         const buttons = ws ? ws.querySelectorAll('button, input, textarea, select') : [];
-        const schemas = [...document.querySelectorAll('script[type="application/ld+json"]')].map(s => {
-          try { return JSON.parse(s.textContent)['@type']; } catch { return ''; }
-        });
+        const hasFileInput = Boolean(ws && ws.querySelector('input[type="file"]'));
+        const hasPickFromMyFiles = Boolean(ws && ws.querySelector('[data-tv-pick-files]'));
+        const parsedSchemas = [...document.querySelectorAll('script[type="application/ld+json"]')].map(s => {
+          try { return JSON.parse(s.textContent); } catch { return null; }
+        }).filter(Boolean);
+        const swApp = parsedSchemas.find(s => s['@type'] === 'SoftwareApplication');
+        const faq = parsedSchemas.find(s => s['@type'] === 'FAQPage');
 
         if (ws) {
           ws.querySelectorAll('input:not([type="file"]):not([type="checkbox"]):not([type="radio"]):not([readonly]), textarea:not([readonly])').forEach(el => {
@@ -918,11 +942,18 @@ test.describe('ToolVerse Vault, Smart Search & 70-Tool Health', () => {
 
         return {
           h1Count: document.querySelectorAll('h1').length,
-          hasTitle: document.title.trim().length > 0,
+          hasTitle: /ToolVerse/i.test(document.title.trim()),
           hasMetaDesc: Boolean(document.querySelector('meta[name="description"]')?.getAttribute('content')),
           hasCanonical: Boolean(document.querySelector('link[rel="canonical"]')?.getAttribute('href')),
-          hasSoftwareSchema: schemas.includes('SoftwareApplication'),
-          hasFaqSchema: schemas.includes('FAQPage'),
+          hasOgTags: Boolean(
+            document.querySelector('meta[property="og:title"]')?.getAttribute('content') &&
+            document.querySelector('meta[property="og:description"]')?.getAttribute('content') &&
+            document.querySelector('meta[property="og:url"]')?.getAttribute('content')
+          ),
+          hasSoftwareSchema: Boolean(swApp && swApp.url),
+          hasFaqSchema: Boolean(faq && Array.isArray(faq.mainEntity) && faq.mainEntity.length > 0),
+          hasMyFilesHeaderBtn: Boolean(document.querySelector('[data-tv-files-trigger]')),
+          uploadPickerReady: !hasFileInput || hasPickFromMyFiles,
           hasWorkspace: Boolean(ws),
           inputCount: inputs.length,
           controlCount: buttons.length
@@ -937,8 +968,11 @@ test.describe('ToolVerse Vault, Smart Search & 70-Tool Health', () => {
       expect(check.hasTitle, `${localUrl} title`).toBe(true);
       expect(check.hasMetaDesc, `${localUrl} meta description`).toBe(true);
       expect(check.hasCanonical, `${localUrl} canonical`).toBe(true);
-      expect(check.hasSoftwareSchema, `${localUrl} SoftwareApplication schema`).toBe(true);
+      expect(check.hasOgTags, `${localUrl} OG tags`).toBe(true);
+      expect(check.hasSoftwareSchema, `${localUrl} SoftwareApplication schema with url`).toBe(true);
       expect(check.hasFaqSchema, `${localUrl} FAQPage schema`).toBe(true);
+      expect(check.hasMyFilesHeaderBtn, `${localUrl} My Files header button`).toBe(true);
+      expect(check.uploadPickerReady, `${localUrl} Pick from My Files button`).toBe(true);
       expect(check.hasWorkspace && check.inputCount > 0 && check.controlCount > 0, `${localUrl} workspace controls`).toBe(true);
     }
   });

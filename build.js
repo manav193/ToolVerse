@@ -64,12 +64,18 @@ const normalizeToolPageDefinition = (tool) => {
     const category = categories.find(candidate => candidate.slug === tool.category || candidate.name === tool.category || candidate.name === tool.categoryName);
     const name = tool.name || tool.title;
     const description = tool.shortDesc || tool.description;
+    const categoryName = tool.categoryName || (category && category.name) || tool.category;
+    const rawIcon = String(tool.icon || '').trim();
+    const icon = !rawIcon || /\bfa(?:s|r|b|l|d)?\b|fa-|undefined|null/i.test(rawIcon) ? ((category && category.icon) || '🔧') : rawIcon;
+    const baseTitle = tool.metaTitle ? String(tool.metaTitle).trim() : `${name} - Free Online Tool | ToolVerse`;
+    const metaTitle = /toolverse/i.test(baseTitle) ? baseTitle : `${baseTitle} | ToolVerse`;
     return {
         ...tool,
         name,
-        categoryName: tool.categoryName || (category && category.name) || tool.category,
+        categoryName,
+        icon,
         shortDesc: description,
-        metaTitle: tool.metaTitle || `${name} - Free Online Tool | ToolVerse`,
+        metaTitle,
         metaDescription: tool.metaDescription || `${description} Runs fast and privately in your browser.`,
         keywords: tool.keywords || []
     };
@@ -520,7 +526,7 @@ const buildApp = async () => {
                     <div class="sitemap-category">
                         <h3 style="margin-bottom:1rem; border-bottom: 2px solid ${c.color}; padding-bottom:0.5rem; display:inline-block;">${c.icon} ${c.name}</h3>
                         <ul style="list-style:none;">
-                            ${tools.filter(t => t.category === c.slug).map(t => `<li style="margin-bottom:0.5rem;"><a href="../tools/${t.slug}.html">${t.name}</a></li>`).join('')}
+                            ${tools.filter(t => getCanonicalCategorySlug(t) === c.slug).map(t => { const nt = normalizeToolPageDefinition(t); return `<li style="margin-bottom:0.5rem;"><a href="../tools/${nt.slug}.html">${escapeHtml(nt.name)}</a></li>`; }).join('')}
                         </ul>
                     </div>
                 `).join(''))}
@@ -614,7 +620,7 @@ const buildApp = async () => {
 
     const bayMotif = slug => ['text', 'image', 'pdf', 'calculator', 'developer'].includes(slug) ? slug : 'student';
     const toolBaysHTML = catalogCategories.map((category, index) => {
-        const categoryTools = tools.filter(tool => getToolCategory(tool).slug === category.slug);
+        const categoryTools = tools.filter(tool => getToolCategory(tool).slug === category.slug).map(normalizeToolPageDefinition);
         const featured = categoryTools[0];
         const previews = categoryTools.slice(0, 4);
         return `<article class="forge-bay forge-bay--${bayMotif(category.slug)}" id="${category.slug}" tabindex="-1" data-bay="${category.slug}">
@@ -626,7 +632,7 @@ const buildApp = async () => {
         </article>`;
     }).join('');
 
-    const activeTools = ['compress-image', 'word-counter', 'emi-calculator'].map(slug => tools.find(tool => tool.slug === slug)).filter(Boolean);
+    const activeTools = ['compress-image', 'word-counter', 'emi-calculator'].map(slug => tools.find(tool => tool.slug === slug)).filter(Boolean).map(normalizeToolPageDefinition);
     const activeInstrumentsHTML = activeTools.map((tool, index) => `<article class="active-instrument active-instrument--${index === 0 ? 'featured' : 'compact'}">
         <span class="forge-label">Active ${String(index + 1).padStart(2, '0')} / ${escapeHtml(tool.categoryName)}</span>
         <a class="active-instrument__route" href="tools/${tool.slug}.html" aria-label="Open ${escapeHtml(tool.name)}">↗</a>
@@ -776,7 +782,7 @@ const buildApp = async () => {
         .replace(/\{\{CURRENT_YEAR\}\}/g, String(new Date().getFullYear()))}
     
     <script>
-        window.TOOLVERSE_TOOLS = ${JSON.stringify(tools.map(t => ({ name: t.name, slug: t.slug, category: t.categoryName, icon: t.icon, desc: t.shortDesc, keywords: Array.isArray(t.keywords) ? t.keywords : String(t.keywords || '').split(',').map(k => k.trim()).filter(Boolean) })))};
+        window.TOOLVERSE_TOOLS = ${JSON.stringify(tools.map(raw => { const t = normalizeToolPageDefinition(raw); return { name: t.name, slug: t.slug, category: t.categoryName, icon: t.icon, desc: t.shortDesc, keywords: asStringArray(t.keywords) }; }))};
     </script>
     <script src="js/main.js" defer></script>
     <script src="js/adaptive-entry.js" type="module"></script>
@@ -817,14 +823,17 @@ const buildApp = async () => {
     const federationArtifacts = buildFederationArtifacts();
     await writeGeneratedFile(path.join(__dirname, 'project-manifest.json'), JSON.stringify(federationArtifacts.manifest, null, 2));
     await writeGeneratedFile(path.join(__dirname, 'toolverse-knowledge.json'), JSON.stringify(federationArtifacts.knowledge, null, 2));
-    const toolsIndexPayload = tools.map(t => ({
-        name: t.name,
-        slug: t.slug,
-        category: t.categoryName,
-        icon: t.icon,
-        desc: t.shortDesc,
-        keywords: Array.isArray(t.keywords) ? t.keywords : String(t.keywords || '').split(',').map(k => k.trim()).filter(Boolean)
-    }));
+    const toolsIndexPayload = tools.map(raw => {
+        const t = normalizeToolPageDefinition(raw);
+        return {
+            name: t.name,
+            slug: t.slug,
+            category: t.categoryName,
+            icon: t.icon,
+            desc: t.shortDesc,
+            keywords: asStringArray(t.keywords)
+        };
+    });
     await writeGeneratedFile(
         path.join(__dirname, 'js', 'tools-index.js'),
         `window.TOOLVERSE_TOOLS = window.TOOLVERSE_TOOLS || ${JSON.stringify(toolsIndexPayload)};\n`

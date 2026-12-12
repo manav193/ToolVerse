@@ -44,16 +44,16 @@ All 70 browser-native tools verified for zero console/page errors and functional
 | 38 | QR Code Generator | Developer Tools | tools/qr-code-generator.html | Generate customizable QR codes for links, text, and data. | Verified |
 | 39 | Barcode Generator | Developer Tools | tools/barcode-generator.html | Generate standard barcodes instantly. | Verified |
 | 40 | Color Picker & Converter | Developer Tools | tools/color-converter.html | Pick colors and convert between HEX, RGB, HSL, and CMYK. | Verified |
-| 41 | Compress Image | Image Tools | tools/compress-image.html | Reduce image file size instantly with an adjustable quality slider. Great for optimizing web performance and saving storage space. | Verified |
-| 42 | Crop Image | Image Tools | tools/crop-image.html | Crop your images online for free. Adjust aspect ratios or crop freely to get the perfect frame. | Verified |
-| 43 | PNG to JPG Converter | Image Tools | tools/png-to-jpg.html | Convert PNG images to JPG format instantly. Transparent backgrounds will be automatically converted to white. | Verified |
-| 44 | WebP Converter | Image Tools | tools/webp-converter.html | Convert images to the modern WebP format for superior compression and web performance. | Verified |
-| 45 | Rotate Image | Image Tools | tools/rotate-image.html | Rotate your images left or right by 90 degrees instantly. | Verified |
-| 46 | Flip Image | Image Tools | tools/flip-image.html | Mirror your images horizontally or vertically with a single click. | Verified |
-| 47 | Blur Image | Image Tools | tools/blur-image.html | Apply a customizable blur effect to your images for creative purposes or to hide sensitive information. | Verified |
-| 48 | Background Color Changer | Image Tools | tools/bg-color-changer.html | Replace transparent backgrounds in PNG images with solid colors or beautiful gradients. | Verified |
-| 49 | Image Watermark | Image Tools | tools/image-watermark.html | Add a custom text watermark to your images to protect your copyright and brand. | Verified |
-| 50 | ICO Generator | Image Tools | tools/ico-generator.html | Create standard .ICO favicon files from your images, or download a ZIP of standard PNG sizes. | Verified |
+| 41 | Compress Image | Image Tools | tools/compress-image.html | Reduce image file size instantly with an adjustable quality slider and live preview. | Verified |
+| 42 | Crop Image | Image Tools | tools/crop-image.html | Crop images freely or with a locked 1:1 aspect ratio directly in the browser. | Verified |
+| 43 | PNG to JPG Converter | Image Tools | tools/png-to-jpg.html | Convert PNG images to JPG format instantly with automatic white background fill. | Verified |
+| 44 | WebP Converter | Image Tools | tools/webp-converter.html | Convert images to modern WebP format for superior compression and web performance. | Verified |
+| 45 | Rotate Image | Image Tools | tools/rotate-image.html | Rotate images left or right in 90-degree increments instantly. | Verified |
+| 46 | Flip Image | Image Tools | tools/flip-image.html | Mirror images horizontally or vertically with a single click. | Verified |
+| 47 | Blur Image | Image Tools | tools/blur-image.html | Apply an adjustable blur effect to images for privacy or creative styling. | Verified |
+| 48 | Background Color Changer | Image Tools | tools/bg-color-changer.html | Replace transparent PNG backgrounds with solid colors or gradients. | Verified |
+| 49 | Image Watermark | Image Tools | tools/image-watermark.html | Add a customizable text watermark to images before downloading. | Verified |
+| 50 | ICO Generator | Image Tools | tools/ico-generator.html | Create standard favicon .ICO files or standard PNG icon sizes from an image. | Verified |
 | 51 | Image Resizer | Image Tools | tools/resize-image.html | Resize images to exact pixel dimensions securely in your browser | Verified |
 | 52 | JPG to PNG Converter | Image Tools | tools/jpg-to-png.html | Convert JPEG images to transparent PNG format quickly | Verified |
 | 53 | Merge PDF | PDF Tools | tools/merge-pdf.html | Combine multiple PDF files into one single document | Verified |

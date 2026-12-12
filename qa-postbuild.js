@@ -152,6 +152,7 @@ function repairAdvancedImagePage(html, slug, data) {
     '@context': 'https://schema.org',
     '@type': 'SoftwareApplication',
     name: data.name,
+    url: `${LIVE_URL}/tools/${slug}.html`,
     operatingSystem: 'Any',
     applicationCategory: 'BrowserApplication',
     offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
@@ -168,7 +169,10 @@ function repairAdvancedImagePage(html, slug, data) {
   }) : '';
 
   const schemaPattern = /<script type="application\/ld\+json">\{"@context":"https:\/\/schema\.org","@type":"BreadcrumbList"[\s\S]*?<\/script><script type="application\/ld\+json">\{"@context":"https:\/\/schema\.org","@type":"SoftwareApplication"[\s\S]*?<\/script>(?:<script type="application\/ld\+json">\{"@context":"https:\/\/schema\.org","@type":"FAQPage"[\s\S]*?<\/script>)?/;
-  html = html.replace(schemaPattern, `<script type="application/ld+json">${breadcrumbSchema}</script><script type="application/ld+json">${appSchema}</script>${faqSchema ? `<script type="application/ld+json">${faqSchema}</script>` : ''}`);
+  const matchedSchema = html.match(schemaPattern);
+  if (matchedSchema && matchedSchema[0].includes('undefined')) {
+    html = html.replace(schemaPattern, `<script type="application/ld+json">${breadcrumbSchema}</script><script type="application/ld+json">${appSchema}</script>${faqSchema ? `<script type="application/ld+json">${faqSchema}</script>` : ''}`);
+  }
 
   const actionsPattern = /(<div class="tool-actions"[^>]*>[\s\S]*?<\/div>)<div class="tool-actions"[^>]*>[\s\S]*?<\/div>(?=<\/div><div class="ad-container ad-mid">)/;
   html = html.replace(actionsPattern, '$1');

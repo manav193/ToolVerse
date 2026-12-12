@@ -426,7 +426,8 @@ function focusActiveToolWorkspace(){
   if(!currentToolSlug()||location.hash)return;
   requestAnimationFrame(()=>{
     const ws=document.querySelector('.tool-workspace');
-    if(!ws||window.scrollY>0)return;
+    const active=document.activeElement;
+    if(!ws||window.scrollY>0||(active&&active!==document.body&&active!==document.documentElement))return;
     const rect=ws.getBoundingClientRect();
     if(rect.top>window.innerHeight*0.45){
       ws.scrollIntoView({block:'start',behavior:'auto'});
@@ -709,22 +710,30 @@ function initVaultCaptureAndUi(){
       return origRevokeObjectURL(url);
     };
 
-    const origAnchorClick=HTMLAnchorElement.prototype.click;
-    HTMLAnchorElement.prototype.click=function(){
+    const captureDownloadAnchor=anchor=>{
       try{
-        if(this.hasAttribute('download')&&this.href&&this.dataset.tvSkipVault!=='true'){
-          const name=this.getAttribute('download')||'output';
-          const tracked=trackedBlobUrls.get(this.href);
-          if(tracked&&tracked.size>0){
-            ToolVerseVault.saveFile(tracked,{folder:'final',name,sourceTool:currentToolSlug()||'ToolVerse'});
-          }else if(this.href.startsWith('data:')){
-            const blob=dataUrlToBlob(this.href);
-            if(blob.size>0)ToolVerseVault.saveFile(blob,{folder:'final',name,sourceTool:currentToolSlug()||'ToolVerse'});
-          }
+        if(!anchor||!anchor.hasAttribute('download')||!anchor.href||anchor.dataset.tvSkipVault==='true')return;
+        const name=anchor.getAttribute('download')||'output';
+        const tracked=trackedBlobUrls.get(anchor.href);
+        if(tracked&&tracked.size>0){
+          ToolVerseVault.saveFile(tracked,{folder:'final',name,sourceTool:currentToolSlug()||'ToolVerse'});
+        }else if(anchor.href.startsWith('data:')){
+          const blob=dataUrlToBlob(anchor.href);
+          if(blob.size>0)ToolVerseVault.saveFile(blob,{folder:'final',name,sourceTool:currentToolSlug()||'ToolVerse'});
         }
       }catch{}
+    };
+
+    const origAnchorClick=HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click=function(){
+      captureDownloadAnchor(this);
       return origAnchorClick.apply(this,arguments);
     };
+
+    document.addEventListener('click',event=>{
+      const anchor=event.target?.closest?.('a[download]');
+      if(anchor)captureDownloadAnchor(anchor);
+    },true);
 
     document.addEventListener('change',event=>{
       const input=event.target;
@@ -739,8 +748,7 @@ function initVaultCaptureAndUi(){
     });
 
     document.addEventListener('drop',event=>{
-      if(event.defaultPrevented&&!event.target.closest('[data-pdf-tool], .drop-zone'))return;
-      const zone=event.target.closest('.drop-zone, [data-pdf-tool], [data-image-tool]');
+      const zone=event.target?.closest?.('.drop-zone, [data-pdf-tool], [data-image-tool]');
       if(!zone||!event.dataTransfer?.files?.length)return;
       const slug=currentToolSlug()||'ToolVerse';
       for(const file of event.dataTransfer.files){
@@ -748,7 +756,7 @@ function initVaultCaptureAndUi(){
           ToolVerseVault.saveFile(file,{folder:'uploaded',name:file.name,type:file.type,sourceTool:slug});
         }
       }
-    });
+    },true);
 
     document.addEventListener('load',event=>{
       const img=event.target;
