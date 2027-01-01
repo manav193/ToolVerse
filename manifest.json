@@ -1,7 +1,7 @@
 {
   "name": "ToolVerse",
   "short_name": "ToolVerse",
-  "start_url": "./index.html",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "background_color": "#f8fafc",

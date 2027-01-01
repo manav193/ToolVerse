@@ -37,7 +37,7 @@
       return;
     }
     const root = document.documentElement.dataset.basePath || '..';
-    location.href = `${root}/index.html#command-bench`;
+    location.href = `${root}/#search-section`;
   };
   document.querySelectorAll('[data-command-trigger]').forEach(button => {
     button.addEventListener('click', () => {

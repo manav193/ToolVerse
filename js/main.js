@@ -134,24 +134,58 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // 2. Mobile Menu
+    // 2. Mobile Menu (Accessible drawer with Escape, focus management, and Tab trap)
     const mobileBtn = document.getElementById('mobile-menu-btn');
     const mobileNav = document.getElementById('mobile-nav');
     const closeMenu = document.getElementById('close-menu');
     
     if (mobileBtn && mobileNav && closeMenu) {
-        mobileBtn.addEventListener('click', () => {
+        const getMobileFocusable = () => Array.from(mobileNav.querySelectorAll('a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])'));
+        const closeMobileMenu = (restoreFocus = true) => {
+            if (!mobileNav.classList.contains('active') && mobileNav.hidden) return;
+            mobileNav.classList.remove('active');
+            mobileNav.hidden = true;
+            mobileBtn.setAttribute('aria-expanded', 'false');
+            if (typeof window.__tvSyncScrollLock === 'function') window.__tvSyncScrollLock();
+            else document.body.style.overflow = '';
+            if (restoreFocus) mobileBtn.focus();
+        };
+        const openMobileMenu = () => {
+            mobileNav.hidden = false;
             mobileNav.classList.add('active');
             mobileBtn.setAttribute('aria-expanded', 'true');
+            if (typeof window.__tvSyncScrollLock === 'function') window.__tvSyncScrollLock();
+            else document.body.style.overflow = 'hidden';
+            closeMenu.focus();
+        };
+        mobileBtn.addEventListener('click', () => {
+            if (mobileNav.classList.contains('active')) closeMobileMenu(true);
+            else openMobileMenu();
         });
-        closeMenu.addEventListener('click', () => {
-            mobileNav.classList.remove('active');
-            mobileBtn.setAttribute('aria-expanded', 'false');
-        });
+        closeMenu.addEventListener('click', () => closeMobileMenu(true));
         mobileNav.addEventListener('click', (e) => {
-            if (e.target === mobileNav || e.target.tagName === 'A') {
-                mobileNav.classList.remove('active');
-                mobileBtn.setAttribute('aria-expanded', 'false');
+            if (e.target === mobileNav) closeMobileMenu(true);
+            else if (e.target.closest('a')) closeMobileMenu(false);
+        });
+        document.addEventListener('keydown', (e) => {
+            if (mobileNav.hidden || !mobileNav.classList.contains('active')) return;
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                closeMobileMenu(true);
+                return;
+            }
+            if (e.key === 'Tab') {
+                const focusable = getMobileFocusable();
+                if (!focusable.length) return;
+                const first = focusable[0];
+                const last = focusable[focusable.length - 1];
+                if (e.shiftKey && document.activeElement === first) {
+                    e.preventDefault();
+                    last.focus();
+                } else if (!e.shiftKey && document.activeElement === last) {
+                    e.preventDefault();
+                    first.focus();
+                }
             }
         });
     }
@@ -162,6 +196,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let currentFocus = -1;
     
     if (searchInput && searchResults && window.TOOLVERSE_TOOLS) {
+        searchInput.dataset.tvSearchBound = 'true';
         searchInput.addEventListener('input', (e) => {
             const val = e.target.value.toLowerCase().trim();
             currentFocus = -1;
@@ -172,10 +207,14 @@ document.addEventListener('DOMContentLoaded', () => {
                 return;
             }
             
-            const matches = window.TOOLVERSE_TOOLS.filter(t =>
-                String(t.name || '').toLowerCase().includes(val) ||
-                String(t.category || '').toLowerCase().includes(val)
-            ).slice(0, 5);
+            const matches = window.TOOLVERSE_TOOLS.filter(t => {
+                const kw = Array.isArray(t.keywords) ? t.keywords.join(' ') : String(t.keywords || '');
+                return String(t.name || '').toLowerCase().includes(val) ||
+                    String(t.category || '').toLowerCase().includes(val) ||
+                    String(t.slug || '').toLowerCase().includes(val) ||
+                    String(t.desc || '').toLowerCase().includes(val) ||
+                    kw.toLowerCase().includes(val);
+            }).slice(0, 6);
             const escapedVal = val.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
             
             if (matches.length > 0) {
@@ -421,17 +460,124 @@ document.addEventListener('DOMContentLoaded', () => {
         }, 3000);
     };
 
+    const fallbackCopyText = (text) => {
+        try {
+            const ta = document.createElement('textarea');
+            ta.value = String(text ?? '');
+            ta.setAttribute('readonly', '');
+            ta.style.position = 'fixed';
+            ta.style.top = '-9999px';
+            ta.style.left = '-9999px';
+            document.body.appendChild(ta);
+            ta.focus();
+            ta.select();
+            ta.setSelectionRange(0, ta.value.length);
+            const ok = document.execCommand('copy');
+            ta.remove();
+            return ok;
+        } catch {
+            return false;
+        }
+    };
+
     window.copyToClipboard = function(text) {
         const sourceControl = document.activeElement && document.activeElement.closest
             ? document.activeElement.closest('button, .btn')
             : null;
-        navigator.clipboard.writeText(text).then(() => {
+        const onSuccess = () => {
             pulseControl(sourceControl, 'is-confirmed');
             window.showToast('Copied to clipboard!', 'success');
-        }).catch(err => {
-            console.error('Copy failed', err);
-            window.showToast('Failed to copy', 'error');
+        };
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+            navigator.clipboard.writeText(text).then(onSuccess).catch(() => {
+                if (fallbackCopyText(text)) onSuccess();
+                else window.showToast('Failed to copy', 'error');
+            });
+            return;
+        }
+        if (fallbackCopyText(text)) onSuccess();
+        else window.showToast('Failed to copy', 'error');
+    };
+
+    window.toolverseDataUrlToBlob = function(dataUrl) {
+        const parts = String(dataUrl || '').split(',');
+        const mimeMatch = parts[0] && parts[0].match(/:(.*?);/);
+        const mime = mimeMatch ? mimeMatch[1] : 'application/octet-stream';
+        const binary = atob(parts[1] || '');
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+        return new Blob([bytes], { type: mime });
+    };
+
+    window.toolverseCanvasToBlob = function(canvas, mime = 'image/png', quality = 0.92) {
+        return new Promise((resolve) => {
+            const fallbackFromDataUrl = () => {
+                try {
+                    const dataUrl = canvas.toDataURL(mime, quality);
+                    resolve(dataUrl ? window.toolverseDataUrlToBlob(dataUrl) : null);
+                } catch {
+                    try {
+                        const pngUrl = canvas.toDataURL('image/png');
+                        resolve(pngUrl ? window.toolverseDataUrlToBlob(pngUrl) : null);
+                    } catch {
+                        resolve(null);
+                    }
+                }
+            };
+            if (typeof canvas.toBlob === 'function') {
+                try {
+                    canvas.toBlob((blob) => {
+                        if (blob && blob.size > 0) resolve(blob);
+                        else fallbackFromDataUrl();
+                    }, mime, quality);
+                    return;
+                } catch {
+                    // fall through to toDataURL fallback
+                }
+            }
+            fallbackFromDataUrl();
         });
+    };
+
+    window.toolverseDownload = function(blobOrUrl, fileName = 'toolverse-output', options = {}) {
+        if (!blobOrUrl) return false;
+        let blob = blobOrUrl instanceof Blob ? blobOrUrl : null;
+        if (!blob && typeof blobOrUrl === 'string' && blobOrUrl.startsWith('data:')) {
+            try { blob = window.toolverseDataUrlToBlob(blobOrUrl); } catch { blob = null; }
+        }
+        const isBlobObject = Boolean(blob);
+        const href = isBlobObject ? URL.createObjectURL(blob) : String(blobOrUrl);
+        const supportsDownload = 'download' in HTMLAnchorElement.prototype;
+
+        const a = document.createElement('a');
+        a.href = href;
+        a.rel = 'noopener';
+        a.style.display = 'none';
+        if (options.skipVault) a.dataset.tvSkipVault = 'true';
+
+        if (supportsDownload) {
+            a.download = fileName;
+            document.body.appendChild(a);
+            a.click();
+            window.setTimeout(() => a.remove(), 250);
+        } else {
+            // Older mobile browsers (e.g. legacy iOS Safari / WebViews without a.download)
+            const opened = window.open(href, '_blank', 'noopener');
+            if (!opened) {
+                a.target = '_blank';
+                document.body.appendChild(a);
+                a.click();
+                window.setTimeout(() => a.remove(), 250);
+            }
+        }
+
+        if (isBlobObject) {
+            // Defer revocation so slower older-phone download managers finish streaming the blob.
+            window.setTimeout(() => {
+                try { URL.revokeObjectURL(href); } catch {}
+            }, 60000);
+        }
+        return true;
     };
 
     // Legacy tools receive the same non-blocking feedback without changing their logic.

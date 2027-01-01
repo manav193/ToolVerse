@@ -7,6 +7,30 @@
 [build.environment]
   NODE_VERSION = "20"
 
+[[redirects]]
+  from = "http://toolverse.codes/*"
+  to = "https://toolverse.codes/:splat"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "http://www.toolverse.codes/*"
+  to = "https://toolverse.codes/:splat"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "https://www.toolverse.codes/*"
+  to = "https://toolverse.codes/:splat"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/index.html"
+  to = "/"
+  status = 301
+  force = true
+
 [[headers]]
   # Basic security headers for production
   for = "/*"

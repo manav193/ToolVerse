@@ -85,7 +85,7 @@ module.exports = [
     metaTitle: 'Disclaimer | ToolVerse',
     metaDescription: 'Disclaimer for ToolVerse tools and services.',
     contentHTML: `
-      <p>The information and tools provided by ToolVerse on https://manav193.github.io/ToolVerse are for general informational and utility purposes only.</p>
+      <p>The information and tools provided by ToolVerse on https://toolverse.codes are for general informational and utility purposes only.</p>
       
       <h2>Not Professional Advice</h2>
       <p>The calculators (e.g., BMI, Financial) and tools are provided for convenience and estimate purposes. They do not substitute for professional medical, financial, or legal advice. Always consult with a qualified professional for specific advice.</p>
@@ -108,7 +108,7 @@ module.exports = [
       
       <h2 style="margin-top: 3rem;">Pages</h2>
       <ul>
-        <li><a href="../index.html">Home</a></li>
+        <li><a href="../">Home</a></li>
         <li><a href="about.html">About Us</a></li>
         <li><a href="contact.html">Contact Us</a></li>
         <li><a href="privacy-policy.html">Privacy Policy</a></li>
