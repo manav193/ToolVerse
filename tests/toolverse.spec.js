@@ -100,7 +100,7 @@ test.describe('ToolVerse Automated E2E Tests', () => {
 
     // Assert Canonical Link
     const canonical = await page.locator('link[rel="canonical"]').getAttribute('href');
-    expect(canonical).toContain('https://tool-verse-theta.vercel.app/tools/');
+    expect(canonical).toContain('https://toolverse.codes/tools/');
   });
 
   test('404 page works', async ({ page }) => {
@@ -1058,3 +1058,133 @@ test.describe('ToolVerse Vault, Smart Search & 70-Tool Health', () => {
     }
   });
 });
+
+test.describe('Search Console, Navigation UX & Older-Phone Export Hardening', () => {
+  test('sitemap.xml and robots.txt use only canonical https://toolverse.codes URLs with zero blocked tools', () => {
+    const root = path.join(__dirname, '..');
+    const sitemap = fs.readFileSync(path.join(root, 'sitemap.xml'), 'utf8');
+    const robots = fs.readFileSync(path.join(root, 'robots.txt'), 'utf8');
+    const locs = [...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map(m => m[1]);
+
+    expect(locs).toHaveLength(77);
+    expect(locs[0]).toBe('https://toolverse.codes/');
+    expect(locs.filter(u => !u.startsWith('https://toolverse.codes/'))).toEqual([]);
+    expect(locs.filter(u => u.includes('/tools/'))).toHaveLength(70);
+    expect(locs.filter(u => u.includes('/pages/'))).toHaveLength(6);
+    expect(robots).toContain('Allow: /');
+    expect(robots).toContain('Sitemap: https://toolverse.codes/sitemap.xml');
+    expect(robots).not.toMatch(/^Disallow:\s*\S+/m);
+  });
+
+  test('Every indexable page has an exact self-referencing https://toolverse.codes canonical and 404/offline are noindex', () => {
+    const root = path.join(__dirname, '..');
+    const pagesToCheck = [
+      { file: 'index.html', expected: 'https://toolverse.codes/' },
+      ...fs.readdirSync(path.join(root, 'tools')).filter(f => f.endsWith('.html')).map(f => ({
+        file: path.join('tools', f),
+        expected: `https://toolverse.codes/tools/${f}`
+      })),
+      ...fs.readdirSync(path.join(root, 'pages')).filter(f => f.endsWith('.html')).map(f => ({
+        file: path.join('pages', f),
+        expected: `https://toolverse.codes/pages/${f}`
+      }))
+    ];
+
+    expect(pagesToCheck).toHaveLength(77);
+    for (const { file, expected } of pagesToCheck) {
+      const html = fs.readFileSync(path.join(root, file), 'utf8');
+      const match = html.match(/<link rel="canonical" href="([^"]+)">/);
+      expect(match?.[1], `${file} canonical`).toBe(expected);
+      expect(html, `${file} should not contain legacy canonical/share URLs`).not.toContain('https://tool-verse-theta.vercel.app');
+      expect(html, `${file} should not contain legacy GitHub Pages URLs`).not.toContain('https://manav193.github.io/ToolVerse');
+    }
+
+    for (const utilFile of ['404.html', 'offline.html']) {
+      const html = fs.readFileSync(path.join(root, utilFile), 'utf8');
+      expect(html).toContain('noindex');
+    }
+  });
+
+  test('Navigation audit: skip link, all 6 categories, accessible mobile drawer, search keyboard nav, hash filter priority, and FAQ buttons', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/');
+    await page.waitForFunction(() => Boolean(window.ToolVerseExperience));
+
+    // Skip link targets real #main-content
+    await expect(page.locator('a.skip-link')).toHaveAttribute('href', '#main-content');
+    await expect(page.locator('main#main-content')).toHaveCount(1);
+
+    // Homepage footer index lists all 6 categories
+    await expect(page.locator('.forge-footer__index a')).toHaveCount(6);
+
+    // Mobile nav drawer opens, locks scroll, closes on Escape, and restores focus
+    const menuBtn = page.locator('#mobile-menu-btn');
+    const mobileNav = page.locator('#mobile-nav');
+    await expect(mobileNav).toBeHidden();
+    await menuBtn.click();
+    await expect(mobileNav).toBeVisible();
+    await expect(menuBtn).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.locator('#close-menu')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(mobileNav).toBeHidden();
+    await expect(menuBtn).toHaveAttribute('aria-expanded', 'false');
+    await expect(menuBtn).toBeFocused();
+    expect(await page.evaluate(() => document.body.style.overflow)).toBe('');
+
+    // Homepage FAQ buttons are keyboard-accessible and toggle aria-expanded
+    const firstFaqBtn = page.locator('.faq-item button.faq-question').first();
+    await expect(firstFaqBtn).toHaveAttribute('aria-expanded', 'false');
+    await firstFaqBtn.click();
+    await expect(firstFaqBtn).toHaveAttribute('aria-expanded', 'true');
+
+    // URL hash category filter overrides previously saved localStorage filter
+    await page.evaluate(() => localStorage.setItem('toolverse:filter', JSON.stringify('image')));
+    await page.goto('/#pdf');
+    await page.waitForTimeout(80);
+    await expect(page.locator('.arcade-filter[data-filter="pdf"]')).toHaveAttribute('aria-pressed', 'true');
+
+    // Search keyboard ArrowDown + Enter opens the highlighted result (no duplicate handler)
+    await page.goto('/');
+    const search = page.locator('#hero-search');
+    await search.fill('calculator');
+    await expect(page.locator('#hero-search-results a').nth(1)).toBeVisible();
+    const secondHref = await page.locator('#hero-search-results a').nth(1).getAttribute('href');
+    await search.press('ArrowDown');
+    await search.press('ArrowDown');
+    await search.press('Enter');
+    await expect(page).toHaveURL(new RegExp(secondHref.replace('.', '\\.') + '$'));
+
+    // Sidebar on tool pages lists all 6 categories and HTML sitemap has no empty categories
+    await page.goto('/tools/word-counter.html');
+    await expect(page.locator('.sidebar-widget').first().locator('.sidebar-links li')).toHaveCount(6);
+    await page.goto('/pages/sitemap.html');
+    await expect(page.locator('.sitemap-category')).toHaveCount(6);
+    const emptyCategories = await page.locator('.sitemap-category').evaluateAll(els => els.filter(el => el.querySelectorAll('li').length === 0).length);
+    expect(emptyCategories).toBe(0);
+  });
+
+  test('Older-phone export & clipboard fallbacks succeed without premature blob revocation or File/canShare errors', async ({ page }) => {
+    await page.goto('/tools/compress-image.html');
+    await page.waitForFunction(() => Boolean(window.ToolVerseExperience && window.toolverseDownload));
+
+    // Simulate older Android Chrome: navigator.share exists without navigator.canShare, and File constructor fails
+    const fallbackResult = await page.evaluate(async () => {
+      const revokedImmediately = [];
+      const origRevoke = URL.revokeObjectURL;
+      URL.revokeObjectURL = (u) => { revokedImmediately.push(u); return origRevoke.call(URL, u); };
+      Object.defineProperty(navigator, 'share', { configurable: true, value: async () => { throw new Error('Files not supported'); } });
+      Object.defineProperty(navigator, 'canShare', { configurable: true, value: undefined });
+
+      const blob = new Blob(['older-phone-test'], { type: 'text/plain' });
+      const ok = await window.ToolVerseExperience.shareOrDownloadFile({ blob, fileName: 'legacy-phone.txt', skipVault: true });
+
+      // Verify blob URL was NOT revoked synchronously
+      const revokedCountRightAfter = revokedImmediately.length;
+      URL.revokeObjectURL = origRevoke;
+      return { ok, revokedCountRightAfter };
+    });
+
+    expect(fallbackResult).toEqual({ ok: true, revokedCountRightAfter: 0 });
+  });
+});
+

@@ -98,9 +98,9 @@ const tools = [
         </div>
     </div>
     <div class="tool-actions" style="margin-top: 2rem; border-top: 1px solid var(--border); padding-top: 1.5rem; display: flex; gap: 1rem; flex-wrap: wrap;">
-        <button class="btn btn-secondary btn-sm" onclick="window.copyToClipboard('https://manav193.github.io/ToolVerse/tools/emi-calculator.html')">🔗 Copy URL</button>
-        <a href="https://twitter.com/intent/tweet?url=https://manav193.github.io/ToolVerse/tools/emi-calculator.html" target="_blank" class="btn btn-secondary btn-sm">🐦 Twitter</a>
-        <a href="https://www.facebook.com/sharer/sharer.php?u=https://manav193.github.io/ToolVerse/tools/emi-calculator.html" target="_blank" class="btn btn-secondary btn-sm">📘 Facebook</a>
+        <button class="btn btn-secondary btn-sm" onclick="window.copyToClipboard('https://toolverse.codes/tools/emi-calculator.html')">🔗 Copy URL</button>
+        <a href="https://twitter.com/intent/tweet?url=https://toolverse.codes/tools/emi-calculator.html" target="_blank" class="btn btn-secondary btn-sm">🐦 Twitter</a>
+        <a href="https://www.facebook.com/sharer/sharer.php?u=https://toolverse.codes/tools/emi-calculator.html" target="_blank" class="btn btn-secondary btn-sm">📘 Facebook</a>
         <button class="btn btn-ghost btn-sm" style="margin-left: auto;" onclick="window.showToast('Issue reported. Thank you!', 'success')">⚠️ Report Issue</button>
     </div>
 </div>
@@ -262,9 +262,9 @@ const tools = [
         </div>
     </div>
     <div class="tool-actions" style="margin-top: 2rem; border-top: 1px solid var(--border); padding-top: 1.5rem; display: flex; gap: 1rem; flex-wrap: wrap;">
-        <button class="btn btn-secondary btn-sm" onclick="window.copyToClipboard('https://manav193.github.io/ToolVerse/tools/sip-calculator.html')">🔗 Copy URL</button>
-        <a href="https://twitter.com/intent/tweet?url=https://manav193.github.io/ToolVerse/tools/sip-calculator.html" target="_blank" class="btn btn-secondary btn-sm">🐦 Twitter</a>
-        <a href="https://www.facebook.com/sharer/sharer.php?u=https://manav193.github.io/ToolVerse/tools/sip-calculator.html" target="_blank" class="btn btn-secondary btn-sm">📘 Facebook</a>
+        <button class="btn btn-secondary btn-sm" onclick="window.copyToClipboard('https://toolverse.codes/tools/sip-calculator.html')">🔗 Copy URL</button>
+        <a href="https://twitter.com/intent/tweet?url=https://toolverse.codes/tools/sip-calculator.html" target="_blank" class="btn btn-secondary btn-sm">🐦 Twitter</a>
+        <a href="https://www.facebook.com/sharer/sharer.php?u=https://toolverse.codes/tools/sip-calculator.html" target="_blank" class="btn btn-secondary btn-sm">📘 Facebook</a>
         <button class="btn btn-ghost btn-sm" style="margin-left: auto;" onclick="window.showToast('Issue reported. Thank you!', 'success')">⚠️ Report Issue</button>
     </div>
 </div>
@@ -415,9 +415,9 @@ const tools = [
         </div>
     </div>
     <div class="tool-actions" style="margin-top: 2rem; border-top: 1px solid var(--border); padding-top: 1.5rem; display: flex; gap: 1rem; flex-wrap: wrap;">
-        <button class="btn btn-secondary btn-sm" onclick="window.copyToClipboard('https://manav193.github.io/ToolVerse/tools/loan-calculator.html')">🔗 Copy URL</button>
-        <a href="https://twitter.com/intent/tweet?url=https://manav193.github.io/ToolVerse/tools/loan-calculator.html" target="_blank" class="btn btn-secondary btn-sm">🐦 Twitter</a>
-        <a href="https://www.facebook.com/sharer/sharer.php?u=https://manav193.github.io/ToolVerse/tools/loan-calculator.html" target="_blank" class="btn btn-secondary btn-sm">📘 Facebook</a>
+        <button class="btn btn-secondary btn-sm" onclick="window.copyToClipboard('https://toolverse.codes/tools/loan-calculator.html')">🔗 Copy URL</button>
+        <a href="https://twitter.com/intent/tweet?url=https://toolverse.codes/tools/loan-calculator.html" target="_blank" class="btn btn-secondary btn-sm">🐦 Twitter</a>
+        <a href="https://www.facebook.com/sharer/sharer.php?u=https://toolverse.codes/tools/loan-calculator.html" target="_blank" class="btn btn-secondary btn-sm">📘 Facebook</a>
         <button class="btn btn-ghost btn-sm" style="margin-left: auto;" onclick="window.showToast('Issue reported. Thank you!', 'success')">⚠️ Report Issue</button>
     </div>
 </div>
@@ -575,9 +575,9 @@ const tools = [
         </div>
     </div>
     <div class="tool-actions" style="margin-top: 2rem; border-top: 1px solid var(--border); padding-top: 1.5rem; display: flex; gap: 1rem; flex-wrap: wrap;">
-        <button class="btn btn-secondary btn-sm" onclick="window.copyToClipboard('https://manav193.github.io/ToolVerse/tools/gst-calculator.html')">🔗 Copy URL</button>
-        <a href="https://twitter.com/intent/tweet?url=https://manav193.github.io/ToolVerse/tools/gst-calculator.html" target="_blank" class="btn btn-secondary btn-sm">🐦 Twitter</a>
-        <a href="https://www.facebook.com/sharer/sharer.php?u=https://manav193.github.io/ToolVerse/tools/gst-calculator.html" target="_blank" class="btn btn-secondary btn-sm">📘 Facebook</a>
+        <button class="btn btn-secondary btn-sm" onclick="window.copyToClipboard('https://toolverse.codes/tools/gst-calculator.html')">🔗 Copy URL</button>
+        <a href="https://twitter.com/intent/tweet?url=https://toolverse.codes/tools/gst-calculator.html" target="_blank" class="btn btn-secondary btn-sm">🐦 Twitter</a>
+        <a href="https://www.facebook.com/sharer/sharer.php?u=https://toolverse.codes/tools/gst-calculator.html" target="_blank" class="btn btn-secondary btn-sm">📘 Facebook</a>
         <button class="btn btn-ghost btn-sm" style="margin-left: auto;" onclick="window.showToast('Issue reported. Thank you!', 'success')">⚠️ Report Issue</button>
     </div>
 </div>
@@ -707,9 +707,9 @@ const tools = [
         </div>
     </div>
     <div class="tool-actions" style="margin-top: 2rem; border-top: 1px solid var(--border); padding-top: 1.5rem; display: flex; gap: 1rem; flex-wrap: wrap;">
-        <button class="btn btn-secondary btn-sm" onclick="window.copyToClipboard('https://manav193.github.io/ToolVerse/tools/discount-calculator.html')">🔗 Copy URL</button>
-        <a href="https://twitter.com/intent/tweet?url=https://manav193.github.io/ToolVerse/tools/discount-calculator.html" target="_blank" class="btn btn-secondary btn-sm">🐦 Twitter</a>
-        <a href="https://www.facebook.com/sharer/sharer.php?u=https://manav193.github.io/ToolVerse/tools/discount-calculator.html" target="_blank" class="btn btn-secondary btn-sm">📘 Facebook</a>
+        <button class="btn btn-secondary btn-sm" onclick="window.copyToClipboard('https://toolverse.codes/tools/discount-calculator.html')">🔗 Copy URL</button>
+        <a href="https://twitter.com/intent/tweet?url=https://toolverse.codes/tools/discount-calculator.html" target="_blank" class="btn btn-secondary btn-sm">🐦 Twitter</a>
+        <a href="https://www.facebook.com/sharer/sharer.php?u=https://toolverse.codes/tools/discount-calculator.html" target="_blank" class="btn btn-secondary btn-sm">📘 Facebook</a>
         <button class="btn btn-ghost btn-sm" style="margin-left: auto;" onclick="window.showToast('Issue reported. Thank you!', 'success')">⚠️ Report Issue</button>
     </div>
 </div>
@@ -834,9 +834,9 @@ const tools = [
         </div>
     </div>
     <div class="tool-actions" style="margin-top: 2rem; border-top: 1px solid var(--border); padding-top: 1.5rem; display: flex; gap: 1rem; flex-wrap: wrap;">
-        <button class="btn btn-secondary btn-sm" onclick="window.copyToClipboard('https://manav193.github.io/ToolVerse/tools/profit-calculator.html')">🔗 Copy URL</button>
-        <a href="https://twitter.com/intent/tweet?url=https://manav193.github.io/ToolVerse/tools/profit-calculator.html" target="_blank" class="btn btn-secondary btn-sm">🐦 Twitter</a>
-        <a href="https://www.facebook.com/sharer/sharer.php?u=https://manav193.github.io/ToolVerse/tools/profit-calculator.html" target="_blank" class="btn btn-secondary btn-sm">📘 Facebook</a>
+        <button class="btn btn-secondary btn-sm" onclick="window.copyToClipboard('https://toolverse.codes/tools/profit-calculator.html')">🔗 Copy URL</button>
+        <a href="https://twitter.com/intent/tweet?url=https://toolverse.codes/tools/profit-calculator.html" target="_blank" class="btn btn-secondary btn-sm">🐦 Twitter</a>
+        <a href="https://www.facebook.com/sharer/sharer.php?u=https://toolverse.codes/tools/profit-calculator.html" target="_blank" class="btn btn-secondary btn-sm">📘 Facebook</a>
         <button class="btn btn-ghost btn-sm" style="margin-left: auto;" onclick="window.showToast('Issue reported. Thank you!', 'success')">⚠️ Report Issue</button>
     </div>
 </div>
@@ -961,9 +961,9 @@ const tools = [
         </div>
     </div>
     <div class="tool-actions" style="margin-top: 2rem; border-top: 1px solid var(--border); padding-top: 1.5rem; display: flex; gap: 1rem; flex-wrap: wrap;">
-        <button class="btn btn-secondary btn-sm" onclick="window.copyToClipboard('https://manav193.github.io/ToolVerse/tools/margin-calculator.html')">🔗 Copy URL</button>
-        <a href="https://twitter.com/intent/tweet?url=https://manav193.github.io/ToolVerse/tools/margin-calculator.html" target="_blank" class="btn btn-secondary btn-sm">🐦 Twitter</a>
-        <a href="https://www.facebook.com/sharer/sharer.php?u=https://manav193.github.io/ToolVerse/tools/margin-calculator.html" target="_blank" class="btn btn-secondary btn-sm">📘 Facebook</a>
+        <button class="btn btn-secondary btn-sm" onclick="window.copyToClipboard('https://toolverse.codes/tools/margin-calculator.html')">🔗 Copy URL</button>
+        <a href="https://twitter.com/intent/tweet?url=https://toolverse.codes/tools/margin-calculator.html" target="_blank" class="btn btn-secondary btn-sm">🐦 Twitter</a>
+        <a href="https://www.facebook.com/sharer/sharer.php?u=https://toolverse.codes/tools/margin-calculator.html" target="_blank" class="btn btn-secondary btn-sm">📘 Facebook</a>
         <button class="btn btn-ghost btn-sm" style="margin-left: auto;" onclick="window.showToast('Issue reported. Thank you!', 'success')">⚠️ Report Issue</button>
     </div>
 </div>
@@ -1092,9 +1092,9 @@ const tools = [
         </div>
     </div>
     <div class="tool-actions" style="margin-top: 2rem; border-top: 1px solid var(--border); padding-top: 1.5rem; display: flex; gap: 1rem; flex-wrap: wrap;">
-        <button class="btn btn-secondary btn-sm" onclick="window.copyToClipboard('https://manav193.github.io/ToolVerse/tools/percentage-difference-calculator.html')">🔗 Copy URL</button>
-        <a href="https://twitter.com/intent/tweet?url=https://manav193.github.io/ToolVerse/tools/percentage-difference-calculator.html" target="_blank" class="btn btn-secondary btn-sm">🐦 Twitter</a>
-        <a href="https://www.facebook.com/sharer/sharer.php?u=https://manav193.github.io/ToolVerse/tools/percentage-difference-calculator.html" target="_blank" class="btn btn-secondary btn-sm">📘 Facebook</a>
+        <button class="btn btn-secondary btn-sm" onclick="window.copyToClipboard('https://toolverse.codes/tools/percentage-difference-calculator.html')">🔗 Copy URL</button>
+        <a href="https://twitter.com/intent/tweet?url=https://toolverse.codes/tools/percentage-difference-calculator.html" target="_blank" class="btn btn-secondary btn-sm">🐦 Twitter</a>
+        <a href="https://www.facebook.com/sharer/sharer.php?u=https://toolverse.codes/tools/percentage-difference-calculator.html" target="_blank" class="btn btn-secondary btn-sm">📘 Facebook</a>
         <button class="btn btn-ghost btn-sm" style="margin-left: auto;" onclick="window.showToast('Issue reported. Thank you!', 'success')">⚠️ Report Issue</button>
     </div>
 </div>
@@ -1250,9 +1250,9 @@ const tools = [
         </div>
     </div>
     <div class="tool-actions" style="margin-top: 2rem; border-top: 1px solid var(--border); padding-top: 1.5rem; display: flex; gap: 1rem; flex-wrap: wrap;">
-        <button class="btn btn-secondary btn-sm" onclick="window.copyToClipboard('https://manav193.github.io/ToolVerse/tools/compound-interest-calculator.html')">🔗 Copy URL</button>
-        <a href="https://twitter.com/intent/tweet?url=https://manav193.github.io/ToolVerse/tools/compound-interest-calculator.html" target="_blank" class="btn btn-secondary btn-sm">🐦 Twitter</a>
-        <a href="https://www.facebook.com/sharer/sharer.php?u=https://manav193.github.io/ToolVerse/tools/compound-interest-calculator.html" target="_blank" class="btn btn-secondary btn-sm">📘 Facebook</a>
+        <button class="btn btn-secondary btn-sm" onclick="window.copyToClipboard('https://toolverse.codes/tools/compound-interest-calculator.html')">🔗 Copy URL</button>
+        <a href="https://twitter.com/intent/tweet?url=https://toolverse.codes/tools/compound-interest-calculator.html" target="_blank" class="btn btn-secondary btn-sm">🐦 Twitter</a>
+        <a href="https://www.facebook.com/sharer/sharer.php?u=https://toolverse.codes/tools/compound-interest-calculator.html" target="_blank" class="btn btn-secondary btn-sm">📘 Facebook</a>
         <button class="btn btn-ghost btn-sm" style="margin-left: auto;" onclick="window.showToast('Issue reported. Thank you!', 'success')">⚠️ Report Issue</button>
     </div>
 </div>
@@ -1397,9 +1397,9 @@ const tools = [
         </div>
     </div>
     <div class="tool-actions" style="margin-top: 2rem; border-top: 1px solid var(--border); padding-top: 1.5rem; display: flex; gap: 1rem; flex-wrap: wrap;">
-        <button class="btn btn-secondary btn-sm" onclick="window.copyToClipboard('https://manav193.github.io/ToolVerse/tools/simple-interest-calculator.html')">🔗 Copy URL</button>
-        <a href="https://twitter.com/intent/tweet?url=https://manav193.github.io/ToolVerse/tools/simple-interest-calculator.html" target="_blank" class="btn btn-secondary btn-sm">🐦 Twitter</a>
-        <a href="https://www.facebook.com/sharer/sharer.php?u=https://manav193.github.io/ToolVerse/tools/simple-interest-calculator.html" target="_blank" class="btn btn-secondary btn-sm">📘 Facebook</a>
+        <button class="btn btn-secondary btn-sm" onclick="window.copyToClipboard('https://toolverse.codes/tools/simple-interest-calculator.html')">🔗 Copy URL</button>
+        <a href="https://twitter.com/intent/tweet?url=https://toolverse.codes/tools/simple-interest-calculator.html" target="_blank" class="btn btn-secondary btn-sm">🐦 Twitter</a>
+        <a href="https://www.facebook.com/sharer/sharer.php?u=https://toolverse.codes/tools/simple-interest-calculator.html" target="_blank" class="btn btn-secondary btn-sm">📘 Facebook</a>
         <button class="btn btn-ghost btn-sm" style="margin-left: auto;" onclick="window.showToast('Issue reported. Thank you!', 'success')">⚠️ Report Issue</button>
     </div>
 </div>

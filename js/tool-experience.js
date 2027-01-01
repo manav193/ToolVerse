@@ -157,9 +157,11 @@
   }
 
   function improveSearch() {
+    if (document.querySelector('script[src*="main.js"]')) return;
     const oldInput = document.getElementById('hero-search');
     const results = document.getElementById('hero-search-results');
-    if (!oldInput || !results || !window.TOOLVERSE_TOOLS) return;
+    if (!oldInput || !results || !window.TOOLVERSE_TOOLS || oldInput.dataset.tvSearchBound === 'true') return;
+    oldInput.dataset.tvSearchBound = 'true';
     const input = oldInput;
     const tools = window.TOOLVERSE_TOOLS;
     const score = (tool, raw) => {

@@ -142,14 +142,20 @@ const runtimeFor = (slug) => `
     if (outputList) outputList.replaceChildren();
   };
   const triggerDownload = (blob, name) => {
+    if (typeof window.toolverseDownload === 'function') {
+      window.toolverseDownload(blob, name);
+      return;
+    }
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
     link.download = name;
+    link.rel = 'noopener';
+    link.style.display = 'none';
     document.body.appendChild(link);
     link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    setTimeout(() => link.remove(), 250);
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
   };
   const presentPdfResult = (blob, name, pages) => {
     outputBlob = blob;

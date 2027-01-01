@@ -727,6 +727,8 @@ function showAll(state){
   const all=document.querySelector('.arcade-filter[data-filter="all"]');all?.click();state.lastFilter='all';write('filter','all');
 }
 function restoreFilter(state){
+  const hashFilter=window.location.hash?window.location.hash.slice(1):'';
+  if(hashFilter&&document.querySelector(`.arcade-filter[data-filter="${CSS.escape(hashFilter)}"]`))return;
   const button=document.querySelector(`.arcade-filter[data-filter="${CSS.escape(state.lastFilter)}"]`);if(button&&state.lastFilter!=='all')setTimeout(()=>button.click(),0);
 }
 function syncFilterCounts(){
@@ -737,6 +739,7 @@ function updateEmptyState(){
 }
 
 const trackedBlobUrls=new Map();
+const downloadedBlobUrls=new Set();
 const latestFinalOutputs=new Map();
 let activeVaultTab='uploaded';
 let lastVaultFocus=null;
@@ -744,11 +747,10 @@ let lastVaultFocus=null;
 async function shareOrDownloadFile({blob,fileName='toolverse-output',title='ToolVerse File',skipVault=false}={}){
   if(!blob)return false;
   const mime=blob.type||'application/octet-stream';
-  const file=blob instanceof File?blob:new File([blob],fileName,{type:mime});
   try{
-    if(typeof navigator!=='undefined'&&typeof navigator.share==='function'){
-      const canShareFiles=typeof navigator.canShare==='function'?navigator.canShare({files:[file]}):true;
-      if(canShareFiles){
+    if(typeof navigator!=='undefined'&&typeof navigator.share==='function'&&typeof navigator.canShare==='function'&&typeof File==='function'){
+      const file=blob instanceof File?blob:new File([blob],fileName,{type:mime});
+      if(navigator.canShare({files:[file]})){
         await navigator.share({files:[file],title});
         window.showToast?.(`Shared ${fileName}`,'success');
         return true;
@@ -757,15 +759,21 @@ async function shareOrDownloadFile({blob,fileName='toolverse-output',title='Tool
   }catch(err){
     if(err&&err.name==='AbortError')return false;
   }
-  const url=URL.createObjectURL(blob);
-  const a=document.createElement('a');
-  a.href=url;
-  a.download=fileName;
-  if(skipVault)a.dataset.tvSkipVault='true';
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(()=>URL.revokeObjectURL(url),1500);
+  if(typeof window.toolverseDownload==='function'){
+    window.toolverseDownload(blob,fileName,{skipVault});
+  }else{
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a');
+    a.href=url;
+    a.download=fileName;
+    a.rel='noopener';
+    a.style.display='none';
+    if(skipVault)a.dataset.tvSkipVault='true';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(()=>a.remove(),250);
+    setTimeout(()=>URL.revokeObjectURL(url),60000);
+  }
   window.showToast?.(`Saved ${fileName}`,'success');
   return true;
 }
@@ -867,12 +875,21 @@ function initVaultCaptureAndUi(){
     };
     URL.revokeObjectURL=function(url){
       setTimeout(()=>trackedBlobUrls.delete(url),4000);
+      if(downloadedBlobUrls.has(url)){
+        setTimeout(()=>{
+          downloadedBlobUrls.delete(url);
+          try{origRevokeObjectURL(url);}catch{}
+        },60000);
+        return;
+      }
       return origRevokeObjectURL(url);
     };
 
     const captureDownloadAnchor=anchor=>{
       try{
-        if(!anchor||!anchor.hasAttribute('download')||!anchor.href||anchor.dataset.tvSkipVault==='true')return;
+        if(!anchor||!anchor.hasAttribute('download')||!anchor.href)return;
+        if(anchor.href.startsWith('blob:'))downloadedBlobUrls.add(anchor.href);
+        if(anchor.dataset.tvSkipVault==='true')return;
         const name=anchor.getAttribute('download')||'output';
         const tracked=trackedBlobUrls.get(anchor.href);
         if(tracked&&tracked.size>0){
@@ -887,7 +904,17 @@ function initVaultCaptureAndUi(){
     const origAnchorClick=HTMLAnchorElement.prototype.click;
     HTMLAnchorElement.prototype.click=function(){
       captureDownloadAnchor(this);
-      return origAnchorClick.apply(this,arguments);
+      const isDetachedDownload=this.hasAttribute('download')&&!this.isConnected&&document.body;
+      if(isDetachedDownload){
+        this.style.display='none';
+        document.body.appendChild(this);
+      }
+      const result=origAnchorClick.apply(this,arguments);
+      if(isDetachedDownload){
+        const node=this;
+        setTimeout(()=>{try{node.remove();}catch{}},250);
+      }
+      return result;
     };
 
     document.addEventListener('click',event=>{
@@ -971,8 +998,10 @@ function initVaultCaptureAndUi(){
 function syncBodyScrollLock(){
   const vaultOpen=Boolean(document.querySelector('[data-tv-vault-drawer]:not([hidden])'));
   const paletteOpen=Boolean(document.querySelector('[data-tv-command-dialog]'));
-  document.body.style.overflow=(vaultOpen||paletteOpen)?'hidden':'';
+  const mobileNavOpen=Boolean(document.querySelector('#mobile-nav.active:not([hidden])'));
+  document.body.style.overflow=(vaultOpen||paletteOpen||mobileNavOpen)?'hidden':'';
 }
+window.__tvSyncScrollLock=syncBodyScrollLock;
 
 function ensureVaultDrawer(){
   let backdrop=document.querySelector('[data-tv-vault-drawer]');
@@ -1015,15 +1044,22 @@ function ensureVaultDrawer(){
 async function downloadVaultItem(id){
   const record=await ToolVerseVault.get(id);
   if(!record||!record.blob)return;
+  const name=record.name||'toolverse-file';
+  if(typeof window.toolverseDownload==='function'){
+    window.toolverseDownload(record.blob,name,{skipVault:true});
+    return;
+  }
   const url=URL.createObjectURL(record.blob);
   const a=document.createElement('a');
   a.href=url;
-  a.download=record.name||'toolverse-file';
+  a.download=name;
+  a.rel='noopener';
+  a.style.display='none';
   a.dataset.tvSkipVault='true';
   document.body.appendChild(a);
   a.click();
-  a.remove();
-  setTimeout(()=>URL.revokeObjectURL(url),1500);
+  setTimeout(()=>a.remove(),250);
+  setTimeout(()=>URL.revokeObjectURL(url),60000);
 }
 
 function openVaultDrawer(tab='uploaded'){

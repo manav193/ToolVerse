@@ -32,7 +32,18 @@ const adsSidebar = fs.readFileSync(path.join(__dirname, 'components', 'adsense-s
 const adsBottom = fs.readFileSync(path.join(__dirname, 'components', 'adsense-bottom.html'), 'utf8');
 
 const sidebarWithAds = sidebarComponent.replace('<!-- ADSENSE_SIDEBAR -->', adsSidebar);
-const baseUrl = 'https://manav193.github.io/ToolVerse';
+const baseUrl = 'https://toolverse.codes';
+const canonicalHostRedirectSnippet = `
+    <script>
+      (function(){
+        var host = window.location.hostname.toLowerCase();
+        if (host === 'manav193.github.io' || host === 'www.toolverse.codes' || host === 'tool-verse-theta.vercel.app') {
+          var cleanPath = window.location.pathname.replace(/^\\/ToolVerse(?=\\/|$)/i, '') || '/';
+          if (cleanPath === '/index.html') cleanPath = '/';
+          window.location.replace('${baseUrl}' + cleanPath + window.location.search + window.location.hash);
+        }
+      })();
+    </script>`;
 const googleTagHeadSnippet = `
     <!-- Google tag (gtag.js) -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=GTM-TDHLQZ3Z"></script>
@@ -233,8 +244,8 @@ const buildToolPage = async (tool) => {
         "@context": "https://schema.org",
         "@type": "BreadcrumbList",
         "itemListElement": [
-            { "@type": "ListItem", "position": 1, "name": "Home", "item": baseUrl },
-            { "@type": "ListItem", "position": 2, "name": tool.categoryName, "item": `${baseUrl}/index.html#${categorySlug}` },
+            { "@type": "ListItem", "position": 1, "name": "Home", "item": `${baseUrl}/` },
+            { "@type": "ListItem", "position": 2, "name": tool.categoryName, "item": `${baseUrl}/#${categorySlug}` },
             { "@type": "ListItem", "position": 3, "name": tool.name, "item": `${baseUrl}/tools/${tool.slug}.html` }
         ]
     };
@@ -378,7 +389,7 @@ const buildToolPage = async (tool) => {
 
     let html = `<!DOCTYPE html>
 <html lang="en" data-theme="light">
-<head>${googleTagHeadSnippet}
+<head>${canonicalHostRedirectSnippet}${googleTagHeadSnippet}
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>${tool.metaTitle}</title>
@@ -397,8 +408,8 @@ const buildToolPage = async (tool) => {
         <div class="container tool-intro">
             <nav class="breadcrumb" aria-label="Breadcrumb">
                 <ol class="breadcrumb-list">
-                    <li><a href="../index.html">Home</a></li>
-                    <li><a href="../index.html#${categorySlug}">${tool.categoryName}</a></li>
+                    <li><a href="../">Home</a></li>
+                    <li><a href="../#${categorySlug}">${tool.categoryName}</a></li>
                     <li aria-current="page">${tool.name}</li>
                 </ol>
             </nav>
@@ -471,7 +482,7 @@ const buildToolPage = async (tool) => {
         </aside>
     </div>
     
-    ${footerComponent.replace(/\{\{BASE_URL\}\}/g, '..')}
+    ${footerComponent.replace(/\{\{BASE_URL\}\}/g, '..').replace(/\{\{CURRENT_YEAR\}\}/g, String(new Date().getFullYear()))}
     
     <script>
         ${tool.toolScript}
@@ -509,7 +520,7 @@ const buildApp = async () => {
         `;
         let html = `<!DOCTYPE html>
 <html lang="en" data-theme="light">
-<head>${googleTagHeadSnippet}
+<head>${canonicalHostRedirectSnippet}${googleTagHeadSnippet}
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>${page.metaTitle}</title>
@@ -517,9 +528,10 @@ const buildApp = async () => {
     <meta name="robots" content="index, follow">
     <link rel="stylesheet" href="../css/style.css">
     <link rel="stylesheet" href="../css/adaptive-ui.css">
+    <link rel="stylesheet" href="../css/forged-system.css">
     ${headExtra}
 </head>
-<body>
+<body data-forge-interface>
     ${headerComponent.replace(/\{\{BASE_URL\}\}/g, '..').replace(/\{\{SITE_NAME\}\}/g, 'ToolVerse')}
     
     <section class="page-hero" style="background: var(--bg-secondary); padding: 4rem 0; text-align: center; border-bottom: 1px solid var(--border);">
@@ -529,9 +541,9 @@ const buildApp = async () => {
     </section>
     
     <div class="container page-wrapper">
-        <main class="main-content" style="flex: 1 1 100%; max-width: 800px; margin: 0 auto; padding: 40px 20px;">
+        <main class="main-content" id="main-content" style="flex: 1 1 100%; max-width: 800px; margin: 0 auto; padding: 40px 20px;">
             <div class="page-content animate-on-scroll">
-                ${page.contentHTML.replace('{{TOOL_LINKS}}', categories.map(c => `
+                ${page.contentHTML.replace('{{TOOL_LINKS}}', categories.filter(c => tools.some(t => getCanonicalCategorySlug(t) === c.slug)).map(c => `
                     <div class="sitemap-category">
                         <h3 style="margin-bottom:1rem; border-bottom: 2px solid ${c.color}; padding-bottom:0.5rem; display:inline-block;">${c.icon} ${c.name}</h3>
                         <ul style="list-style:none;">
@@ -543,7 +555,7 @@ const buildApp = async () => {
         </main>
     </div>
     
-    ${footerComponent.replace(/\{\{BASE_URL\}\}/g, '..')}
+    ${footerComponent.replace(/\{\{BASE_URL\}\}/g, '..').replace(/\{\{CURRENT_YEAR\}\}/g, String(new Date().getFullYear()))}
     <script src="../js/tools-index.js" defer></script>
     <script src="../js/main.js" defer></script>
     <script src="../js/adaptive-entry.js" type="module"></script>
@@ -560,11 +572,11 @@ const buildApp = async () => {
     const websiteSchema = {
         "@context": "https://schema.org",
         "@type": "WebSite",
-        "url": baseUrl,
+        "url": `${baseUrl}/`,
         "name": "ToolVerse",
         "potentialAction": {
             "@type": "SearchAction",
-            "target": `${baseUrl}/index.html?q={search_term_string}`,
+            "target": `${baseUrl}/?q={search_term_string}`,
             "query-input": "required name=search_term_string"
         }
     };
@@ -639,7 +651,7 @@ const buildApp = async () => {
 
     let homepageHTML = `<!DOCTYPE html>
 <html lang="en" data-theme="light">
-<head>${googleTagHeadSnippet}
+<head>${canonicalHostRedirectSnippet}${googleTagHeadSnippet}
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>${homepageData.metaTitle}</title>
@@ -654,6 +666,7 @@ const buildApp = async () => {
 <body class="homepage forge-home" data-forge-interface>
     ${headerComponent.replace(/\{\{BASE_URL\}\}/g, '.').replace(/\{\{SITE_NAME\}\}/g, 'ToolVerse')}
     
+    <main id="main-content">
     <section class="clean-hero tv-compact-hero" id="hero-section" aria-labelledby="hero-title">
         <svg class="tv-hero-gridlines" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
             <defs>
@@ -811,12 +824,13 @@ const buildApp = async () => {
             <div class="faq-list animate-on-scroll" style="max-width: 800px; margin: 0 auto;">
                 ${homepageData.faqs.map(faq => `
                 <div class="faq-item">
-                    <h3 class="faq-question">${faq.q} <span class="faq-icon">▼</span></h3>
-                    <div class="faq-answer"><p>${faq.a}</p></div>
+                    <h3 class="tool-faq-heading"><button type="button" class="faq-question" aria-expanded="false"><span>${escapeHtml(faq.q)}</span><span class="faq-icon" aria-hidden="true">▼</span></button></h3>
+                    <div class="faq-answer"><p>${escapeHtml(faq.a)}</p></div>
                 </div>`).join('')}
             </div>
         </div>
     </section>
+    </main>
     
     ${homepageFooterComponent
         .replace(/\{\{BASE_URL\}\}/g, '.')
@@ -839,18 +853,19 @@ const buildApp = async () => {
     const manifest = {
         name: "ToolVerse",
         short_name: "ToolVerse",
-        start_url: "/index.html",
+        start_url: "./",
+        scope: "./",
         display: "standalone",
         background_color: "#f8fafc",
         theme_color: "#ffffff",
         icons: [
             {
-                src: "/icons/icon-192x192.png",
+                src: "./icons/icon-192x192.png",
                 sizes: "192x192",
                 type: "image/png"
             },
             {
-                src: "/icons/icon-512x512.png",
+                src: "./icons/icon-512x512.png",
                 sizes: "512x512",
                 type: "image/png"
             }
@@ -878,10 +893,9 @@ const buildApp = async () => {
     );
     
     const serviceWorker = `
-    const CACHE_NAME = 'toolverse-cache-v11';
+    const CACHE_NAME = 'toolverse-cache-v12';
     const CORE_ASSETS = [
         './',
-        './index.html',
         './css/style.css',
         './css/forged-system.css',
         './css/tool-experience.css',
@@ -927,7 +941,7 @@ const buildApp = async () => {
             event.respondWith((async () => {
                 try {
                     const response = await fetch(event.request);
-                    if (response.ok) {
+                    if (response.ok && !response.redirected) {
                         const cache = await caches.open(CACHE_NAME);
                         await cache.put(event.request, response.clone());
                     }
@@ -945,7 +959,7 @@ const buildApp = async () => {
             if (cached) return cached;
             try {
                 const response = await fetch(event.request);
-                if (response.ok) {
+                if (response.ok && !response.redirected) {
                     const cache = await caches.open(CACHE_NAME);
                     await cache.put(event.request, response.clone());
                 }
@@ -966,25 +980,27 @@ const buildApp = async () => {
     // Create 404
     const html404 = `<!DOCTYPE html>
 <html lang="en" data-theme="light">
-<head>${googleTagHeadSnippet}
+<head>${canonicalHostRedirectSnippet}${googleTagHeadSnippet}
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Page Not Found - ToolVerse</title>
+    <meta name="robots" content="noindex, follow">
     <link rel="stylesheet" href="/css/style.css">
     <link rel="stylesheet" href="/css/adaptive-ui.css">
+    <link rel="stylesheet" href="/css/forged-system.css">
     <link rel="stylesheet" href="/css/toolverse-experience.css">
 </head>
-<body style="display: flex; flex-direction: column; min-height: 100vh;">
+<body data-forge-interface style="display: flex; flex-direction: column; min-height: 100vh;">
     ${headerComponent.replace(/\{\{BASE_URL\}\}/g, '').replace(/\{\{SITE_NAME\}\}/g, 'ToolVerse')}
     
-    <div style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 2rem;">
+    <main id="main-content" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 2rem;">
         <h1 style="font-size: 6rem; margin: 0; color: var(--accent);">404</h1>
         <h2 style="margin-bottom: 2rem;">Oops! Page not found.</h2>
         <p id="not-found-status" style="margin-bottom: 2rem;">The tool or page you are looking for does not exist.</p>
         <a href="/" class="btn btn-primary">Go to Homepage</a>
-    </div>
+    </main>
     
-    ${footerComponent.replace(/\{\{BASE_URL\}\}/g, '')}
+    ${footerComponent.replace(/\{\{BASE_URL\}\}/g, '').replace(/\{\{CURRENT_YEAR\}\}/g, String(new Date().getFullYear()))}
     
     <script src="/js/tools-index.js" defer></script>
     <script src="/js/main.js" defer></script>
@@ -1001,15 +1017,16 @@ const buildApp = async () => {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Offline - ToolVerse</title>
+    <meta name="robots" content="noindex, follow">
     <link rel="stylesheet" href="/css/style.css">
 </head>
 <body style="display: flex; flex-direction: column; min-height: 100vh;">
-    <div style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 2rem;">
+    <main id="main-content" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 2rem;">
         <h1 style="font-size: 6rem; margin: 0; color: var(--accent);">Offline</h1>
         <h2 style="margin-bottom: 2rem;">No Internet Connection</h2>
         <p style="margin-bottom: 2rem;">Please check your connection and try again.</p>
         <button onclick="window.location.reload()" class="btn btn-primary">Retry</button>
-    </div>
+    </main>
 </body>
 </html>`;
     const minOffline = await minifyHTML(offlineHTML);

@@ -2,7 +2,46 @@
   "version": 2,
   "buildCommand": "npm run build",
   "outputDirectory": ".",
-  "cleanUrls": true,
+  "cleanUrls": false,
+  "redirects": [
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.toolverse.codes"
+        }
+      ],
+      "destination": "https://toolverse.codes/:path*",
+      "permanent": true
+    },
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "tool-verse-theta.vercel.app"
+        }
+      ],
+      "destination": "https://toolverse.codes/:path*",
+      "permanent": true
+    },
+    {
+      "source": "/index.html",
+      "destination": "/",
+      "permanent": true
+    },
+    {
+      "source": "/tools/:slug([^.]+)",
+      "destination": "/tools/:slug.html",
+      "permanent": true
+    },
+    {
+      "source": "/pages/:slug([^.]+)",
+      "destination": "/pages/:slug.html",
+      "permanent": true
+    }
+  ],
   "headers": [
     {
       "source": "/(.*)",
@@ -18,6 +57,10 @@
         {
           "key": "X-XSS-Protection",
           "value": "1; mode=block"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
         }
       ]
     }
