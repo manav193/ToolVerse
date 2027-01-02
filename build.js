@@ -583,7 +583,7 @@ const buildApp = async () => {
     
     const headExtra = `
     <link rel="manifest" href="manifest.json">
-    <meta name="theme-color" content="#ffffff">
+    <meta name="theme-color" content="#F4F1EA">
     <meta property="og:title" content="${homepageData.metaTitle}">
     <meta property="og:description" content="${homepageData.metaDescription}">
     <meta property="og:url" content="${baseUrl}/">
@@ -592,6 +592,7 @@ const buildApp = async () => {
     <link rel="canonical" href="${baseUrl}/">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500..700;1,9..144,400..500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
     <script type="application/ld+json">${JSON.stringify(websiteSchema)}</script>
     `;
 
@@ -604,7 +605,7 @@ const buildApp = async () => {
             slug: rawCategory.toLowerCase().replace(/\s+tools?$/, '').replace(/[^a-z0-9]+/g, '-') || 'utility',
             name: tool.categoryName || rawCategory || 'Utility Tools',
             icon: '🔧',
-            color: '#6366f1'
+            color: '#2F5D46'
         };
     };
 
@@ -622,6 +623,9 @@ const buildApp = async () => {
         utility: '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>'
     };
 
+    const featuredSet = new Set(homepageData.featuredSlugs || ['compress-image', 'merge-pdf', 'json-formatter', 'word-counter', 'emi-calculator', 'attendance-calculator']);
+    const wideSet = new Set(['pdf-to-jpg', 'resize-image', 'crop-image', 'base64-encode', 'hash-generator', 'case-converter', 'percentage-calculator', 'gpa-calculator', 'qr-code-generator', 'split-pdf', 'webp-converter', 'password-generator']);
+
     const arcadeFiltersHTML = catalogCategories.map(category => {
         const count = tools.filter(tool => getToolCategory(tool).slug === category.slug).length;
         return `<button type="button" class="arcade-filter arcade-filter--${category.slug}" id="${category.slug}" data-filter="${category.slug}" aria-pressed="false" aria-controls="tools-arcade-grid">
@@ -629,25 +633,60 @@ const buildApp = async () => {
         </button>`;
     }).join('');
 
-    const arcadeCardsHTML = tools.map((tool) => {
+    // Interleave featured, wide, and standard cards for an immediate editorial bento rhythm
+    const featuredTools = tools.filter(tool => featuredSet.has(tool.slug));
+    const wideTools = tools.filter(tool => !featuredSet.has(tool.slug) && wideSet.has(tool.slug));
+    const standardTools = tools.filter(tool => !featuredSet.has(tool.slug) && !wideSet.has(tool.slug));
+    const orderedTools = [];
+    while (featuredTools.length || wideTools.length || standardTools.length) {
+        if (featuredTools.length) orderedTools.push(featuredTools.shift());
+        if (standardTools.length) orderedTools.push(standardTools.shift());
+        if (standardTools.length) orderedTools.push(standardTools.shift());
+        if (wideTools.length) orderedTools.push(wideTools.shift());
+        if (wideTools.length) orderedTools.push(wideTools.shift());
+        if (wideTools.length) orderedTools.push(wideTools.shift());
+        if (standardTools.length && featuredTools.length) {
+            orderedTools.push(standardTools.shift());
+            orderedTools.push(featuredTools.shift());
+            if (standardTools.length) orderedTools.push(standardTools.shift());
+        }
+        if (!featuredTools.length && !wideTools.length && standardTools.length) {
+            orderedTools.push(...standardTools.splice(0));
+        }
+    }
+
+    const arcadeCardsHTML = orderedTools.map((tool) => {
         const category = getToolCategory(tool);
         const categoryName = tool.categoryName || category.name;
         const toolName = tool.name || tool.title || tool.slug.replace(/-/g, ' ').replace(/\b\w/g, letter => letter.toUpperCase());
         const toolDescription = tool.shortDesc || tool.description || 'Open this browser-powered tool.';
         const categorySvg = CATEGORY_SVG_ICONS[category.slug] || CATEGORY_SVG_ICONS.utility;
         const repairAttribute = tool.slug === 'compress-image' ? ' data-repair-utility="compress-image"' : '';
-        return `<a href="tools/${tool.slug}.html" class="arcade-tool-card tool-card arcade-tool-card--${category.slug}" data-category="${category.slug}" data-tool-id="${tool.slug}"${repairAttribute} aria-label="Open ${escapeHtml(toolName)}, ${escapeHtml(categoryName)}">
-            <div class="arcade-card-meta">
-                <span class="arcade-card-icon arcade-card-icon--${category.slug}" aria-hidden="true">${categorySvg}</span>
-            </div>
-            <h3>${escapeHtml(toolName)}</h3>
-            <p>${escapeHtml(toolDescription)}</p>
-            <div class="arcade-card-footer">
-                <span class="arcade-card-category arcade-card-tag--${category.slug}">${escapeHtml(categoryName)}</span>
-                <span class="arcade-card-action" aria-hidden="true">Open tool <span>→</span></span>
-            </div>
-        </a>`;
+        const sizeVariant = featuredSet.has(tool.slug) ? 'featured' : (wideSet.has(tool.slug) ? 'wide' : 'standard');
+        const featuredBadge = sizeVariant === 'featured' ? '<span class="monsoon-card-badge">Popular</span>' : '';
+        return `<div class="arcade-tool-card-wrap arcade-tool-card-wrap--${sizeVariant}" data-category="${category.slug}" data-tool-id="${tool.slug}">
+            <a href="tools/${tool.slug}.html" class="arcade-tool-card tool-card arcade-tool-card--${category.slug} arcade-tool-card--${sizeVariant}" data-category="${category.slug}" data-tool-id="${tool.slug}"${repairAttribute} aria-label="Open ${escapeHtml(toolName)}, ${escapeHtml(categoryName)}">
+                <div class="arcade-card-meta">
+                    <span class="arcade-card-icon arcade-card-icon--${category.slug}" aria-hidden="true">${categorySvg}</span>
+                    ${featuredBadge}
+                </div>
+                <h3>${escapeHtml(toolName)}</h3>
+                <p>${escapeHtml(toolDescription)}</p>
+                <div class="arcade-card-footer">
+                    <span class="arcade-card-category arcade-card-tag--${category.slug}">${escapeHtml(categoryName)}</span>
+                    <span class="arcade-card-action" aria-hidden="true">Open tool <span>→</span></span>
+                </div>
+            </a>
+        </div>`;
     }).join('');
+
+    const quickJumpTools = [
+        { slug: 'compress-image', label: 'Compress Image' },
+        { slug: 'merge-pdf', label: 'Merge PDF' },
+        { slug: 'json-formatter', label: 'JSON Formatter' },
+        { slug: 'word-counter', label: 'Word Counter' },
+        { slug: 'emi-calculator', label: 'EMI Calculator' }
+    ];
 
     let homepageHTML = `<!DOCTYPE html>
 <html lang="en" data-theme="light">
@@ -663,68 +702,67 @@ const buildApp = async () => {
     <link rel="stylesheet" href="css/forged-system.css">
     ${headExtra}
 </head>
-<body class="homepage forge-home" data-forge-interface>
+<body class="homepage forge-home monsoon-studio" data-forge-interface>
     ${headerComponent.replace(/\{\{BASE_URL\}\}/g, '.').replace(/\{\{SITE_NAME\}\}/g, 'ToolVerse')}
     
     <main id="main-content">
-    <section class="clean-hero tv-compact-hero" id="hero-section" aria-labelledby="hero-title">
-        <svg class="tv-hero-gridlines" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
-            <defs>
-                <pattern id="tv-corp-grid" width="48" height="48" patternUnits="userSpaceOnUse">
-                    <path d="M 48 0 L 0 0 0 48" fill="none" stroke="currentColor" stroke-width="1" />
-                </pattern>
-            </defs>
-            <rect width="100%" height="100%" fill="url(#tv-corp-grid)" />
-        </svg>
-        <div class="container tv-hero-grid">
-            <div class="hero-content">
+    <section class="clean-hero tv-compact-hero monsoon-hero" id="hero-section" aria-labelledby="hero-title">
+        <div class="container tv-hero-grid monsoon-hero__inner">
+            <div class="hero-content monsoon-hero__header">
                 <div class="tv-hero-eyebrow">
                     <span class="tv-hero-dot" aria-hidden="true"></span>
-                    <span>Fast · Private · 100% Local in Browser</span>
+                    <span>${tools.length} browser tools · Zero file uploads · Works offline</span>
                 </div>
-                <h1 class="hero-title" id="hero-title">70 crafted utilities.<br><span>Zero uploads, instant results.</span></h1>
-                <p class="hero-subtitle">PDF, image, developer, text, student, and financial tools built for speed and privacy.</p>
-                <div class="hero-ctas">
-                    <a href="#search-section" class="btn btn-primary btn-sm">Explore Tools</a>
-                    <a href="#tools-arcade" class="btn btn-secondary btn-sm">Browse Catalog</a>
-                </div>
+                <h1 class="hero-title" id="hero-title">Quietly fast tools <em>for everyday files.</em></h1>
+                <p class="hero-subtitle">PDFs, images, text, code, study, and finance utilities that run right on your device. No accounts, no server uploads, no waiting.</p>
             </div>
 
-            <div class="tv-hero-search-col" id="search-section" role="search" aria-labelledby="search-section-title">
-                <h2 id="search-section-title" class="visually-hidden">Find the right tool instantly</h2>
-                <div class="search-panel">
+            <div class="tv-hero-search-col monsoon-hero__search" id="search-section" role="search" aria-labelledby="search-section-title">
+                <h2 id="search-section-title" class="visually-hidden">Find a tool</h2>
+                <div class="search-panel monsoon-search-pill">
                     <div class="search-container">
                         <span class="tv-search-icon" aria-hidden="true">
-                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
                         </span>
                         <label for="hero-search" class="visually-hidden">Search all ToolVerse tools</label>
-                        <input type="text" id="hero-search" placeholder="Search 70 tools (e.g. JSON, Compress, Merge PDF, EMI)..." autocomplete="off" role="combobox" aria-label="Search all ToolVerse tools" aria-autocomplete="list" aria-controls="hero-search-results" aria-expanded="false" aria-haspopup="listbox">
+                        <input type="text" id="hero-search" placeholder="Search ${tools.length} tools (PDF, image, JSON, EMI…)" autocomplete="off" role="combobox" aria-label="Search all ToolVerse tools" aria-autocomplete="list" aria-controls="hero-search-results" aria-expanded="false" aria-haspopup="listbox">
                         <button type="button" class="tv-search-kbd" data-command-trigger aria-label="Open Command Palette"><kbd>Ctrl</kbd><kbd>K</kbd></button>
                         <div id="hero-search-results" class="search-results" role="listbox" aria-label="Tool search results"></div>
                     </div>
                 </div>
-                <div class="tv-hero-pills" aria-label="Platform highlights">
-                    <span class="tv-stat-pill"><strong>70</strong> Tools</span>
-                    <span class="tv-stat-pill"><strong>0</strong> Server Uploads</span>
-                    <span class="tv-stat-pill"><strong>PWA</strong> Offline Ready</span>
-                    <span class="tv-stat-pill"><strong>Chain</strong> Output → Input</span>
+                <div class="monsoon-quick-row">
+                    <span class="monsoon-quick-label">Quick open:</span>
+                    <ul class="monsoon-quick-chips" aria-label="Popular tools">
+                        ${quickJumpTools.map(item => `<li><a href="tools/${item.slug}.html" class="monsoon-quick-chip">${escapeHtml(item.label)}</a></li>`).join('')}
+                    </ul>
+                </div>
+                <div class="monsoon-hero-footer">
+                    <ul class="tv-hero-pills" aria-label="Platform highlights">
+                        <li class="tv-stat-pill"><strong>${tools.length}</strong> Local Tools</li>
+                        <li class="tv-stat-pill"><strong>0 B</strong> Uploaded</li>
+                        <li class="tv-stat-pill"><strong>PWA</strong> Offline Ready</li>
+                        <li class="tv-stat-pill"><strong>Chain</strong> Output → Input</li>
+                    </ul>
+                    <div class="hero-ctas">
+                        <a href="#search-section" class="btn btn-primary btn-sm">Explore Tools</a>
+                        <a href="#tools-arcade" class="btn btn-secondary btn-sm">Browse Catalog</a>
+                    </div>
                 </div>
                 <div class="hero-wrench-container" id="hero-wrench-container" aria-hidden="true">
                     <svg viewBox="0 0 960 340" class="premium-wrench-svg" xmlns="http://www.w3.org/2000/svg">
                         <defs>
                             <linearGradient id="forged-steel" x1="0" y1="0" x2="0.92" y2="1">
-                                <stop offset="0" stop-color="#c9ced3" />
-                                <stop offset="0.38" stop-color="#b5bac0" />
-                                <stop offset="0.82" stop-color="#989ea6" />
-                                <stop offset="1" stop-color="#454b54" />
+                                <stop offset="0" stop-color="#c6d0c7" />
+                                <stop offset="0.5" stop-color="#9fb0a2" />
+                                <stop offset="1" stop-color="#5d7362" />
                             </linearGradient>
                             <linearGradient id="forged-edge" x1="0" y1="0" x2="0" y2="1">
-                                <stop offset="0" stop-color="#e1e4e7" stop-opacity="0.52" />
-                                <stop offset="1" stop-color="#252a32" stop-opacity="0.72" />
+                                <stop offset="0" stop-color="#e3e9e2" stop-opacity="0.52" />
+                                <stop offset="1" stop-color="#3c4f41" stop-opacity="0.45" />
                             </linearGradient>
                             <linearGradient id="handle-bevel" x1="0" y1="0" x2="0" y2="1">
-                                <stop offset="0" stop-color="#c7ccd1" stop-opacity="0.34" />
-                                <stop offset="0.72" stop-color="#363b43" stop-opacity="0.46" />
+                                <stop offset="0" stop-color="#d2dbd3" stop-opacity="0.34" />
+                                <stop offset="0.72" stop-color="#4c6152" stop-opacity="0.36" />
                             </linearGradient>
                         </defs>
                         <g>
@@ -737,17 +775,21 @@ const buildApp = async () => {
         </div>
     </section>
     
-    <section class="section tools-arcade" id="tools-arcade" aria-labelledby="tools-arcade-title">
+    <section class="section tools-arcade monsoon-catalog" id="tools-arcade" aria-labelledby="tools-arcade-title">
         <div class="container">
-            <div class="arcade-heading tv-sr-heading">
-                <h2 id="tools-arcade-title">Tools Arcade</h2>
+            <div class="arcade-heading monsoon-catalog__head">
+                <div>
+                    <p class="monsoon-eyebrow">Studio Catalog</p>
+                    <h2 id="tools-arcade-title">All ${tools.length} tools, ready offline</h2>
+                </div>
+                <p class="monsoon-catalog__note">Filter by category or press <kbd>Ctrl K</kbd> anywhere to jump straight to a utility.</p>
             </div>
-            <div class="tv-showcase" data-tv-showcase-slides aria-roledescription="carousel" aria-label="ToolVerse workflow capabilities">
+            <section class="tv-showcase" data-tv-showcase-slides aria-roledescription="carousel" aria-label="ToolVerse workflow highlights">
                 <div class="tv-showcase-bar">
                     <div class="tv-showcase-tabs" role="tablist" aria-label="Workflow highlights">
-                        <button type="button" class="tv-showcase-pill is-active" role="tab" id="tv-slide-tab-0" aria-selected="true" aria-controls="tv-slide-panel-0" data-tv-slide-pill="0"><span>01</span> Local-First</button>
-                        <button type="button" class="tv-showcase-pill" role="tab" id="tv-slide-tab-1" aria-selected="false" aria-controls="tv-slide-panel-1" data-tv-slide-pill="1"><span>02</span> Tool Chaining</button>
-                        <button type="button" class="tv-showcase-pill" role="tab" id="tv-slide-tab-2" aria-selected="false" aria-controls="tv-slide-panel-2" data-tv-slide-pill="2"><span>03</span> Vault &amp; Ctrl+K</button>
+                        <button type="button" class="tv-showcase-pill is-active" role="tab" id="tv-slide-tab-0" aria-selected="true" aria-controls="tv-slide-panel-0" tabindex="0" data-tv-slide-pill="0"><span>01</span> Local-First</button>
+                        <button type="button" class="tv-showcase-pill" role="tab" id="tv-slide-tab-1" aria-selected="false" aria-controls="tv-slide-panel-1" tabindex="-1" data-tv-slide-pill="1"><span>02</span> Tool Chaining</button>
+                        <button type="button" class="tv-showcase-pill" role="tab" id="tv-slide-tab-2" aria-selected="false" aria-controls="tv-slide-panel-2" tabindex="-1" data-tv-slide-pill="2"><span>03</span> Vault &amp; Ctrl+K</button>
                     </div>
                     <div class="tv-showcase-controls">
                         <button type="button" class="tv-showcase-arrow" data-tv-slide-prev aria-label="Previous workflow slide">‹</button>
@@ -757,26 +799,26 @@ const buildApp = async () => {
                 <div class="tv-showcase-viewport">
                     <div class="tv-showcase-track" data-tv-showcase-track>
                         <article class="tv-showcase-slide" role="tabpanel" id="tv-slide-panel-0" aria-labelledby="tv-slide-tab-0" data-tv-slide="0" aria-hidden="false">
-                            <span class="tv-showcase-icon tv-showcase-icon--emerald" aria-hidden="true">
+                            <span class="tv-showcase-icon tv-showcase-icon--sage" aria-hidden="true">
                                 <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
                             </span>
                             <div class="tv-showcase-copy">
                                 <strong>70 Local-First Tools</strong>
-                                <p>Instant browser execution with complete file privacy — zero server uploads across PDF, image, developer, and finance workflows.</p>
+                                <p>Every PDF, image, developer, and finance tool runs inside your browser tab so your files never leave your device.</p>
                             </div>
                             <div class="tv-showcase-diagram" aria-hidden="true">
-                                <span class="tv-node">Browser Engine</span>
+                                <span class="tv-node">Browser Tab</span>
                                 <span class="tv-node-sep">→</span>
                                 <span class="tv-node tv-node--accent">0 Bytes Uploaded</span>
                             </div>
                         </article>
                         <article class="tv-showcase-slide" role="tabpanel" id="tv-slide-panel-1" aria-labelledby="tv-slide-tab-1" data-tv-slide="1" aria-hidden="true">
-                            <span class="tv-showcase-icon tv-showcase-icon--indigo" aria-hidden="true">
+                            <span class="tv-showcase-icon tv-showcase-icon--terracotta" aria-hidden="true">
                                 <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><path d="M8.6 8.6 15.4 15.4"/><path d="M18 6h-5a3 3 0 0 0-3 3v1"/></svg>
                             </span>
                             <div class="tv-showcase-copy">
                                 <strong>Zero-Upload Tool Chaining</strong>
-                                <p>Pipe generated text or processed images directly into the next compatible utility in one click without intermediate disk downloads.</p>
+                                <p>Send text or processed images straight into the next utility in one click without saving temporary files to disk.</p>
                             </div>
                             <div class="tv-showcase-diagram" aria-hidden="true">
                                 <span class="tv-node">JSON / Compress</span>
@@ -785,12 +827,12 @@ const buildApp = async () => {
                             </div>
                         </article>
                         <article class="tv-showcase-slide" role="tabpanel" id="tv-slide-panel-2" aria-labelledby="tv-slide-tab-2" data-tv-slide="2" aria-hidden="true">
-                            <span class="tv-showcase-icon tv-showcase-icon--violet" aria-hidden="true">
+                            <span class="tv-showcase-icon tv-showcase-icon--ochre" aria-hidden="true">
                                 <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><path d="M12 11v6"/><path d="M9 14h6"/></svg>
                             </span>
                             <div class="tv-showcase-copy">
-                                <strong>My Files Vault &amp; Ctrl+K Command Bench</strong>
-                                <p>Persistent IndexedDB file library for uploaded &amp; final outputs with instant fuzzy command navigation and offline PWA support.</p>
+                                <strong>My Files Vault &amp; Ctrl+K</strong>
+                                <p>Keep recent inputs and finished outputs in local IndexedDB storage with instant keyboard search and offline PWA support.</p>
                             </div>
                             <div class="tv-showcase-diagram" aria-hidden="true">
                                 <span class="tv-node">IndexedDB Vault</span>
@@ -800,7 +842,7 @@ const buildApp = async () => {
                         </article>
                     </div>
                 </div>
-            </div>
+            </section>
             <div class="arcade-filter-shell" data-tv-sticky-toolbar>
                 <div class="arcade-filters" role="group" aria-label="Filter tools by category">
                     <button type="button" class="arcade-filter active" id="all" data-filter="all" aria-pressed="true" aria-controls="tools-arcade-grid">
@@ -818,10 +860,14 @@ const buildApp = async () => {
         </div>
     </section>
     
-    <section class="section">
-        <div class="container">
-            <h2 class="section-title animate-on-scroll">Frequently Asked Questions</h2>
-            <div class="faq-list animate-on-scroll" style="max-width: 800px; margin: 0 auto;">
+    <section class="section monsoon-faq-section" aria-labelledby="faq-section-title">
+        <div class="container monsoon-faq-layout">
+            <div class="monsoon-faq-intro">
+                <p class="monsoon-eyebrow">Questions &amp; Privacy</p>
+                <h2 class="section-title" id="faq-section-title">How ToolVerse handles your files</h2>
+                <p>Built as a static Progressive Web App so your documents, photos, and notes stay on your own machine.</p>
+            </div>
+            <div class="faq-list">
                 ${homepageData.faqs.map(faq => `
                 <div class="faq-item">
                     <h3 class="tool-faq-heading"><button type="button" class="faq-question" aria-expanded="false"><span>${escapeHtml(faq.q)}</span><span class="faq-icon" aria-hidden="true">▼</span></button></h3>
@@ -856,8 +902,8 @@ const buildApp = async () => {
         start_url: "./",
         scope: "./",
         display: "standalone",
-        background_color: "#f8fafc",
-        theme_color: "#ffffff",
+        background_color: "#F4F1EA",
+        theme_color: "#FAF8F3",
         icons: [
             {
                 src: "./icons/icon-192x192.png",

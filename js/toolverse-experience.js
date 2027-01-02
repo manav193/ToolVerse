@@ -544,6 +544,7 @@ function initWorkflowShowcase(api){
       const active=i===index;
       pill.classList.toggle('is-active',active);
       pill.setAttribute('aria-selected',String(active));
+      pill.setAttribute('tabindex',active?'0':'-1');
     });
     slides.forEach((slide,i)=>{
       slide.setAttribute('aria-hidden',String(i!==index));
@@ -673,11 +674,12 @@ function decorateCard(card,state){
   card.dataset.toolName=meta.name.toLowerCase();
   card.dataset.toolSearch=`${meta.name} ${meta.category} ${meta.description}`.toLowerCase();
   card.querySelector('.tool-favorite')?.remove();
-  if(card.querySelector('[data-tv-favorite-tool]'))return;
+  const host=card.closest('.arcade-tool-card-wrap')||card;
+  if(host.querySelector('[data-tv-favorite-tool]'))return;
   const button=document.createElement('button');
   button.type='button';button.className='tv-favorite-button';button.dataset.tvFavoriteTool=meta.href;
   button.setAttribute('aria-label',`Favorite ${meta.name}`);
-  card.appendChild(button);
+  host.appendChild(button);
 }
 
 function toggleFavorite(href,state){
@@ -685,7 +687,7 @@ function toggleFavorite(href,state){
   write('favorites',[...state.favorites]);refreshAll(state);
 }
 function refreshAll(state){
-  toolCards().forEach(card=>{const href=card.getAttribute('href');const active=state.favorites.has(href);card.classList.toggle('is-favorite',active);const button=card.querySelector('[data-tv-favorite-tool]');if(button){button.textContent=active?'★':'☆';button.setAttribute('aria-pressed',String(active));}});
+  toolCards().forEach(card=>{const href=card.getAttribute('href');const active=state.favorites.has(href);const host=card.closest('.arcade-tool-card-wrap')||card;card.classList.toggle('is-favorite',active);host.classList.toggle('is-favorite',active);const button=host.querySelector('[data-tv-favorite-tool]');if(button){button.textContent=active?'★':'☆';button.setAttribute('aria-pressed',String(active));}});
   const count=document.querySelector('[data-tv-favorite-count]');if(count)count.textContent=String(state.favorites.size);
   renderRecent(state);updateEmptyState();
 }
@@ -711,7 +713,7 @@ function trackCurrentTool(state){
   rememberRecent({href:`tools/${slug}.html`,name,category,description:''},state);
 }
 function applyFavoritesView(state){
-  const cards=toolCards();cards.forEach(card=>card.hidden=!state.favorites.has(card.getAttribute('href')));
+  const cards=toolCards();cards.forEach(card=>{const hide=!state.favorites.has(card.getAttribute('href'));card.hidden=hide;const wrap=card.closest('.arcade-tool-card-wrap');if(wrap)wrap.hidden=hide;});
   document.querySelectorAll('.arcade-filter').forEach(button=>{button.classList.remove('active');button.setAttribute('aria-pressed','false')});
   const status=document.getElementById('arcade-filter-status');if(status)status.textContent=`Showing ${state.favorites.size} favorite tool${state.favorites.size===1?'':'s'}`;
   updateEmptyState();

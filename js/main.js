@@ -219,14 +219,14 @@ document.addEventListener('DOMContentLoaded', () => {
             
             if (matches.length > 0) {
                 searchResults.innerHTML = matches.map((t, idx) => `
-                    <a href="tools/${t.slug}.html" class="search-result-item" role="option" id="res-${idx}">
-                        <span class="search-result-icon">${t.icon}</span>
+                    <a href="tools/${t.slug}.html" class="search-result-item" role="option" aria-selected="false" id="res-${idx}">
+                        <span class="search-result-icon" aria-hidden="true">${t.icon}</span>
                         <strong>${t.name.replace(new RegExp(escapedVal, 'gi'), match => `<mark>${match}</mark>`)}</strong>
                         <span class="search-result-category">${t.category || 'Tool'}</span>
                     </a>
                 `).join('');
             } else {
-                searchResults.innerHTML = '<div class="search-result-item search-result-empty" role="option">No tools found for your search.</div>';
+                searchResults.innerHTML = '<div class="search-result-item search-result-empty" role="option" aria-selected="false" aria-disabled="true">No tools found for your search.</div>';
             }
             searchResults.style.display = 'block';
             searchInput.setAttribute('aria-expanded', 'true');
@@ -307,6 +307,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
             arcadeCards.forEach(card => {
                 const isVisible = selectedFilter === 'all' || card.dataset.category === selectedFilter;
+                const wrap = card.closest('.arcade-tool-card-wrap');
+                if (wrap) wrap.hidden = !isVisible;
                 card.hidden = !isVisible;
                 card.classList.remove('is-filter-entering');
                 if (isVisible) {
