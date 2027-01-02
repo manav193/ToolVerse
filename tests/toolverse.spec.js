@@ -768,7 +768,7 @@ test.describe('ToolVerse Productivity & Chaining', () => {
 
     await page.goto('/');
     await page.waitForFunction(() => window.ToolVerseExperience);
-    const wordCounterFav = page.locator('.arcade-tool-card[href="tools/word-counter.html"] [data-tv-favorite-tool]');
+    const wordCounterFav = page.locator('[data-tv-favorite-tool="tools/word-counter.html"]');
     await wordCounterFav.click();
 
     await page.reload();

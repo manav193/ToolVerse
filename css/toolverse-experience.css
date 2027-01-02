@@ -240,24 +240,30 @@ html.tv-home-intro .homepage .arcade-filter-shell {
   border-radius: 9px;
   border: 1px solid var(--tv-border);
 }
+.tv-showcase-icon--sage,
 .tv-showcase-icon--emerald {
-  background: rgba(16, 185, 129, 0.12);
-  border-color: rgba(16, 185, 129, 0.28);
-  color: #059669;
+  background: #E2EFE5;
+  border-color: #B4CCB9;
+  color: #2B5943;
 }
+.tv-showcase-icon--terracotta,
 .tv-showcase-icon--indigo {
-  background: rgba(79, 70, 229, 0.12);
-  border-color: rgba(79, 70, 229, 0.28);
-  color: #4f46e5;
+  background: #F7E8E3;
+  border-color: #DFB9AE;
+  color: #9A3B2B;
 }
+.tv-showcase-icon--ochre,
 .tv-showcase-icon--violet {
-  background: rgba(139, 92, 246, 0.12);
-  border-color: rgba(139, 92, 246, 0.28);
-  color: #7c3aed;
+  background: #F4EDE0;
+  border-color: #DCC9A3;
+  color: #7A5314;
 }
-[data-theme='dark'] .tv-showcase-icon--emerald { color: #34d399; }
-[data-theme='dark'] .tv-showcase-icon--indigo { color: #818cf8; }
-[data-theme='dark'] .tv-showcase-icon--violet { color: #a78bfa; }
+[data-theme='dark'] .tv-showcase-icon--sage,
+[data-theme='dark'] .tv-showcase-icon--emerald { color: #8EC4A6; background: rgba(142, 196, 166, 0.16); border-color: rgba(142, 196, 166, 0.34); }
+[data-theme='dark'] .tv-showcase-icon--terracotta,
+[data-theme='dark'] .tv-showcase-icon--indigo { color: #E2886E; background: rgba(226, 136, 110, 0.16); border-color: rgba(226, 136, 110, 0.34); }
+[data-theme='dark'] .tv-showcase-icon--ochre,
+[data-theme='dark'] .tv-showcase-icon--violet { color: #E8C078; background: rgba(229, 185, 107, 0.16); border-color: rgba(229, 185, 107, 0.34); }
 
 .tv-showcase-copy {
   flex: 1 1 auto;
@@ -265,10 +271,10 @@ html.tv-home-intro .homepage .arcade-filter-shell {
 }
 .tv-showcase-copy strong {
   display: block;
-  font-family: 'Outfit', sans-serif;
-  font-size: 0.92rem;
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  font-family: var(--tv-font-display, Georgia, serif);
+  font-size: 0.98rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
   line-height: 1.25;
   color: var(--tv-text, var(--text));
 }
@@ -409,22 +415,23 @@ html.tv-home-intro .homepage .arcade-filter-shell {
 }
 
 /* 3. Sleek Top-Right Card Favorite / Pin Button & Compact Density */
+.arcade-tool-card-wrap,
 .arcade-tool-card {
   position: relative;
 }
 
 .tv-favorite-button {
   position: absolute;
-  top: 0.9rem;
-  right: 0.9rem;
-  z-index: 3;
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
+  top: 1.05rem;
+  right: 1.05rem;
+  z-index: 4;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
   border: 1px solid var(--tv-border, var(--border));
-  background: var(--tv-surface-subtle, var(--bg));
-  color: var(--tv-text-subtle, var(--text-secondary));
-  font-size: 0.95rem;
+  background: var(--tv-bg-elevated, var(--bg));
+  color: var(--tv-text-muted, var(--text-secondary));
+  font-size: 1rem;
   line-height: 1;
   cursor: pointer;
   display: grid;
@@ -432,23 +439,29 @@ html.tv-home-intro .homepage .arcade-filter-shell {
   transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
 }
 .tv-favorite-button:hover,
+.arcade-tool-card-wrap.is-favorite .tv-favorite-button,
 .arcade-tool-card.is-favorite .tv-favorite-button {
-  color: #f59e0b;
-  border-color: rgba(245, 158, 11, 0.5);
-  background: rgba(245, 158, 11, 0.12);
+  color: var(--tv-accent);
+  border-color: var(--tv-accent-border);
+  background: var(--tv-accent-soft);
 }
 
 .arcade-tool-card.is-favorite {
-  box-shadow: inset 0 0 0 1px rgba(245, 158, 11, 0.32), var(--tv-shadow-xs) !important;
+  box-shadow: inset 0 0 0 1px var(--tv-accent-border), var(--tv-shadow-xs) !important;
 }
 
 html[data-tool-density=compact] .tools-arcade-grid {
-  grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)) !important;
-  gap: 0.65rem !important;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)) !important;
+  gap: 0.7rem !important;
+}
+html[data-tool-density=compact] .arcade-tool-card-wrap,
+html[data-tool-density=compact] .arcade-tool-card-wrap--featured,
+html[data-tool-density=compact] .arcade-tool-card-wrap--wide {
+  grid-column: span 1 !important;
 }
 html[data-tool-density=compact] .arcade-tool-card {
-  min-height: 142px !important;
-  padding: 0.85rem 0.9rem !important;
+  min-height: 146px !important;
+  padding: 0.9rem 0.95rem !important;
 }
 html[data-tool-density=compact] .arcade-card-icon {
   width: 32px !important;
@@ -648,19 +661,19 @@ html[data-tool-density=compact] .arcade-tool-card p {
   left: 14px;
   bottom: 14px;
   z-index: 1200;
-  padding: 0.42rem 0.72rem;
-  border: 1px solid rgba(16, 185, 129, 0.32);
+  padding: 0.42rem 0.78rem;
+  border: 1px solid var(--tv-sage-border, #AEC4B3);
   border-radius: 999px;
-  background: #0f172a;
-  color: #6ee7b7;
-  font-size: 0.64rem;
+  background: var(--tv-bg-elevated, #FAF8F3);
+  color: var(--tv-sage, #2F5D46);
+  font-size: 0.66rem;
   font-weight: 700;
   letter-spacing: 0.06em;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+  box-shadow: var(--tv-shadow-sm, 0 4px 14px rgba(27, 38, 32, 0.1));
 }
 .tv-network-status.is-offline {
-  border-color: rgba(245, 158, 11, 0.4);
-  color: #fcd34d;
+  border-color: var(--tv-accent-border, rgba(168, 74, 50, 0.34));
+  color: var(--tv-accent, #A84A32);
 }
 
 /* 6. Tool Chaining Banner & Sleek Inline Send-Output-To Bar */

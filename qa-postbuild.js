@@ -252,7 +252,7 @@ for (const fileName of ['sitemap.xml', 'robots.txt']) {
 
 const manifest = {
   name: 'ToolVerse', short_name: 'ToolVerse', start_url: './', scope: './', display: 'standalone',
-  background_color: '#f8fafc', theme_color: '#ffffff',
+  background_color: '#F4F1EA', theme_color: '#FAF8F3',
   icons: [
     { src: './icons/icon-192x192.png', sizes: '192x192', type: 'image/png' },
     { src: './icons/icon-512x512.png', sizes: '512x512', type: 'image/png' }
